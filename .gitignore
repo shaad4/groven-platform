@@ -14,8 +14,11 @@ env/
 # Environment Variables
 .env
 .env.*
+*.env
+*.env.*
 frontend/.env
 !.env.example
+!*.env.example
 
 # Django
 media/
@@ -42,6 +45,8 @@ node_modules/
 frontend/node_modules/
 dist/
 frontend/dist/
+.deploy/
+.wrangler/
 build/
 
 # Package manager logs

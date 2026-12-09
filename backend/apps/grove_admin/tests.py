@@ -28,6 +28,27 @@ def admin_client(api_client, superuser):
 
 @pytest.mark.django_db
 class TestGroveAdminViews:
+    def test_refresh_uses_cookie_when_access_token_has_expired(self, api_client, superuser, settings):
+        from datetime import timedelta
+        refresh = RefreshToken.for_user(superuser)
+        expired = refresh.access_token
+        expired.set_exp(lifetime=timedelta(seconds=-1))
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {expired}")
+        api_client.cookies["grove_admin_refresh"] = str(refresh)
+        response = api_client.post("/api/grove-admin/token/refresh/", HTTP_ORIGIN=settings.FRONTEND_URL)
+        assert response.status_code == 200
+        assert response.data["access"]
+
+    def test_refresh_rejects_a_regular_user_cookie(self, api_client, provider_user, settings):
+        api_client.cookies["grove_admin_refresh"] = str(RefreshToken.for_user(provider_user))
+        assert api_client.post("/api/grove-admin/token/refresh/", HTTP_ORIGIN=settings.FRONTEND_URL).status_code == 401
+
+    def test_refresh_rejects_deactivated_admin(self, api_client, superuser, settings):
+        api_client.cookies["grove_admin_refresh"] = str(RefreshToken.for_user(superuser))
+        superuser.is_active = False
+        superuser.save(update_fields=["is_active"])
+        assert api_client.post("/api/grove-admin/token/refresh/", HTTP_ORIGIN=settings.FRONTEND_URL).status_code == 401
+
     def test_admin_login(self, api_client, superuser):
         url = "/api/grove-admin/login/"
         data = {

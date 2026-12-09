@@ -1,6 +1,7 @@
 import re
 
 from django.contrib.auth.password_validation import validate_password
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.tenants.models import Tenant
@@ -74,7 +75,7 @@ class WorkspaceSetupSerializer(serializers.Serializer):
                 "Slug must contain only lowercase letters, numbers and hyphens."
             )
 
-        if value in RESERVED_SLUGS:
+        if value in RESERVED_SLUGS or value in settings.TENANT_RESERVED_SUBDOMAINS:
             raise serializers.ValidationError("This slug is reserved.")
 
         if Tenant.objects.filter(slug=value, is_active=True).exists():

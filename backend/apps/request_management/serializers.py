@@ -26,7 +26,7 @@ class FileSerializer(serializers.ModelSerializer):
         return obj.uploaded_by.display_name if obj.uploaded_by else None
 
     def get_download_url(self, obj):
-        return FileService.generate_download_url(obj.s3_key)
+        return FileService.generate_download_url(obj)
 
 
 class DeliverySerializer(serializers.ModelSerializer):
@@ -207,8 +207,12 @@ class CreateDeliverySerializer(serializers.Serializer):
 
 class PresignedUploadSerializer(serializers.Serializer):
     file_name = serializers.CharField(max_length=500)
-    file_type = serializers.CharField(max_length=100)
+    file_type = serializers.RegexField(r"^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$", max_length=100)
     request_id = serializers.UUIDField()
+    # Older frontend builds omit size; confirmation still verifies storage metadata.
+    file_size_bytes = serializers.IntegerField(min_value=1, required=False)
+    # Only capable clients receive PUT grants; older bundles always send POST.
+    upload_protocol = serializers.ChoiceField(choices=["method"], required=False)
 
 
 class ConfirmUploadSerializer(serializers.Serializer):
@@ -216,7 +220,7 @@ class ConfirmUploadSerializer(serializers.Serializer):
     file_name = serializers.CharField(max_length=500)
     s3_key = serializers.CharField()
     file_size_bytes = serializers.IntegerField(min_value=1)
-    file_type = serializers.CharField(max_length=100)
+    file_type = serializers.RegexField(r"^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$", max_length=100)
 
 
 class DeliveryReviewSerializer(serializers.Serializer):

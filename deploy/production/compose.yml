@@ -1,0 +1,141 @@
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME}
+
+x-app: &app
+  image: ${BACKEND_IMAGE:?Use an immutable application image digest}
+  init: true
+  restart: unless-stopped
+  env_file:
+    - ${APP_ENV_FILE:?Use the private application environment file on the VM}
+  environment:
+    DJANGO_SETTINGS_MODULE: config.production
+    APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN}
+    API_HOSTNAME: ${API_HOSTNAME:?Set API_HOSTNAME}
+    FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL}
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    REDIS_URL: redis://redis:6379/0
+    STATIC_ROOT: /app/staticfiles
+  read_only: true
+  tmpfs:
+    - /tmp
+  volumes:
+    - staticfiles:/app/staticfiles
+  stop_grace_period: 60s
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?Pin the existing PostgreSQL 16 image}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in the private application environment}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in the private application environment}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the private application environment}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: *logging
+
+  redis:
+    image: ${REDIS_IMAGE:?Pin the existing Redis image}
+    restart: unless-stopped
+    command: [redis-server, --dir, /data]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: *logging
+
+  backend:
+    <<: *app
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind=0.0.0.0:8000
+      - --workers=${WEB_CONCURRENCY:-2}
+      - --access-logfile=-
+      - --access-logformat=%(h)s %(m)s %(U)s %(s)s %(L)s
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=4).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  daphne:
+    <<: *app
+    command: [daphne, -b, 0.0.0.0, -p, "8001", --access-log, /dev/null, config.asgi:application]
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('localhost', 8001), timeout=4).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    <<: *app
+    hostname: worker
+    command: [celery, -A, config, worker, --loglevel=info, "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    healthcheck:
+      test: [CMD, celery, -A, config, inspect, ping, --destination=celery@worker, --timeout=5]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  beat:
+    <<: *app
+    command: [celery, -A, config, beat, --loglevel=info, --schedule=/app/state/celerybeat-schedule]
+    volumes:
+      - staticfiles:/app/staticfiles
+      - beat:/app/state
+
+  nginx:
+    image: ${NGINX_IMAGE:?Set an immutable Nginx image}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_LISTEN_PORT:?Set API_LISTEN_PORT}:80"
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - staticfiles:/srv/static:ro
+    healthcheck:
+      test: [CMD, wget, --quiet, --output-document=-, http://localhost/healthz]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      backend:
+        condition: service_healthy
+      daphne:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres:
+    external: true
+    name: ${POSTGRES_VOLUME_NAME:?Use the existing production PostgreSQL volume}
+  redis:
+    external: true
+    name: ${REDIS_VOLUME_NAME:?Use the verified Redis volume}
+  staticfiles:
+    external: true
+    name: ${STATIC_VOLUME_NAME:?Use the verified static volume}
+  beat:
+    external: true
+    name: ${BEAT_VOLUME_NAME:?Create the named Beat state volume before the first release}

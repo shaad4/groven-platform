@@ -40,12 +40,13 @@ Analytics & insights        Multi-portal switcher
 |-------|-----------|
 | **Backend** | Python 3.11, Django 5, Django REST Framework |
 | **Realtime** | Django Channels, Daphne (ASGI), WebSockets |
-| **Frontend** | React 18, Redux Toolkit |
+| **Frontend** | React 19, Vite, Redux Toolkit |
 | **Database** | PostgreSQL 16 |
 | **Cache/Queue** | Redis 7, Celery, Celery Beat |
 | **Payments** | Stripe (subscriptions + webhooks) |
 | **Auth** | JWT (SimpleJWT), email and password |
-| **Infra** | Docker, Nginx, AWS EC2 |
+| **Infra** | Instabox, Docker, Nginx, Cloudflare Workers Static Assets |
+| **Email / files** | Resend, Supabase Storage (private files and public branding) |
 | **CI/CD** | GitHub Actions |
 | **AI** | OpenAI — summaries, categorisation, reply suggestions |
 
@@ -53,20 +54,24 @@ Analytics & insights        Multi-portal switcher
 
 ## Architecture
 
+The production configuration separates frontend hosting from the application services. Dynamic tenant addresses remain subdomains of the configured apex domain.
+
+```mermaid
+flowchart TD
+    Browser[Browser] --> Assets[Cloudflare static assets]
+    Browser --> Tunnel[Cloudflare Tunnel]
+    Tunnel --> Gateway[Nginx on Instabox]
+    Gateway --> HTTP[Django and Gunicorn]
+    Gateway --> WS[Daphne and Channels]
+    HTTP --> DB[PostgreSQL]
+    HTTP --> Redis[Redis]
+    WS --> Redis
+    Redis --> Jobs[Celery worker and Beat]
+    Jobs --> Mail[Resend]
+    HTTP --> Storage[Supabase Storage]
 ```
-Browser
-  │
-  ├─ HTTP  ──▶  Nginx  ──▶  Gunicorn  ──▶  Django + DRF  ──▶  PostgreSQL
-  │                                                          ──▶  Redis (cache)
-  │
-  └─ WS   ──▶  Nginx  ──▶  Daphne  ──▶  Django Channels
-                                              │
-                                         Redis (channel layer)
-                                              │
-                                        Celery Workers ◀── Redis (broker)
-                                              │
-                                         Celery Beat (scheduled tasks)
-```
+
+The browser uploads directly using a temporary, authorized storage URL. The backend validates the stored object before registering it. All production domains, origins, buckets and credentials are configuration values.
 
 ---
 
@@ -108,13 +113,13 @@ cd frontend && npm install && npm run dev
 
 ## Environment Variables
 
-Use [`.env.example`](.env.example) for Django, PostgreSQL, Redis, email, S3, AI providers, Stripe, and the platform administrator. Copy it to the repository-root `.env`, which Docker Compose loads into the backend services. Populate the blank credentials and replace the example database password.
+Use [`.env.example`](.env.example) for Django, PostgreSQL, Redis, Resend, Supabase Storage, optional legacy S3, AI providers, Stripe, and the platform administrator. Copy it to the repository-root `.env`, which Docker Compose loads into the backend services. Populate the blank credentials and replace the example database password.
 
 Use [`frontend/.env.example`](frontend/.env.example) for Vite. Its values are public and embedded at build time; never put API secrets in a `VITE_*` variable.
 
 The local frontend expects HTTPS at `lvh.me:5173` and a separately available HTTPS/WebSocket backend at `api.lvh.me:8443`. The existing Vite proxy forwards `/api` there. The root example uses Docker service names (`postgres`, `redis`); change these hosts when running the backend outside Docker. The supplied Compose Nginx configuration targets `groven.in` with deployment TLS certificates, so it is not a local HTTPS setup by itself.
 
-For deployment, set `DEBUG=False`, configure the backend hosts, frontend URL and cookie domain, and use the production frontend URL examples before building. `VITE_PORT` controls generated links, not the Vite server port. Real `.env` files remain ignored by Git.
+Production uses `config.production` and the separate application/deployment examples in [the deployment runbook](docs/deployment.md). Vite production builds require an explicit `VITE_APP_DOMAIN` and absolute HTTPS `VITE_API_BASE_URL`; the development `/api` proxy is not included in a build. `VITE_PORT` controls the local Vite server port and generated links unless `VITE_APP_ORIGIN` is supplied. Real environment files remain ignored by Git.
 
 ### Call relay configuration
 
@@ -128,14 +133,18 @@ When both TURN settings are empty, the endpoint returns `STUN_URLS` only (defaul
 
 ## Deployment
 
-Runs on AWS EC2 behind Nginx with Docker Compose. Wildcard SSL cert (`*.groven.in`) via Let's Encrypt covers all tenant subdomains automatically.
+Use the [Instabox and Cloudflare deployment runbook](docs/deployment.md). It covers configuration, the current VM inventory, storage migration checks, immutable image releases, backups, canary routes, compatibility assets and rollback.
 
-```bash
-docker compose up -d --build backend daphne celery_worker celery_beat
-docker compose restart nginx
-```
+- **Frontend:** Cloudflare Workers Static Assets with apex/wildcard Worker Routes. The API and tenant-specific manifest requests retain explicit origin bypasses.
+- **Backend:** one immutable image for Django, Daphne, the Celery worker and Beat. Existing PostgreSQL/Redis images and data volumes are verified and reused.
+- **Email:** all transactional paths use Django's configured Resend backend, with bounded retries and provider acceptance tracking.
+- **Files:** Supabase private attachments and public branding; existing object keys/provider access are retained until their migration is verified.
+- **CI:** pull requests into `develop` run backend tests, real PostgreSQL migrations, frontend tests/build/lint, deployment tooling tests and an application-image smoke check.
+- **CD:** the **Release selected revision** workflow builds a reviewed commit and only promotes backend/frontend when explicitly selected. Merging this PR does not deploy.
 
-CI/CD via GitHub Actions — every push to `develop` auto-deploys to EC2.
+The root `docker-compose.yml` and `frontend/nginx.conf` describe the previous single-host TLS setup. They are not the new production deployment entry point. Do not reset the live checkout or replace its volumes with those from the legacy file.
+
+No provider keys, machine identifiers, production paths or bucket names belong in source code. Keep app secrets in the private VM environment and transport credentials in the selected GitHub environment.
 
 ---
 

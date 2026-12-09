@@ -1,10 +1,10 @@
 import { createContext, useContext, useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { authApi } from '../api/auth.api'
-import { getBrandColors, tenantCacheKey, tenantSlugForHost } from '../utils/branding'
+import { getBrandColors, tenantCacheKey } from '../utils/branding'
+import { getSubdomain } from '../utils/domain'
 import { useTheme } from './ThemeContext'
 
 const TenantBrandingContext = createContext(null)
-const DOMAIN = import.meta.env.VITE_APP_DOMAIN || 'lvh.me'
 const BRAND_PROPERTIES = ['--primary', '--primary-dark', '--primary-light', '--primary-text', '--on-primary', '--grove-50', '--grove-100', '--grove-200', '--grove-300', '--grove-500', '--grove-700', '--grove-900', '--grove-950']
 
 function readCache(host, slug) {
@@ -17,7 +17,7 @@ function readCache(host, slug) {
 
 export function TenantBrandingProvider({ children }) {
   const host = window.location.hostname
-  const slug = tenantSlugForHost(host, DOMAIN)
+  const slug = getSubdomain()
   const { resolvedTheme } = useTheme()
   const [tenantInfo, setTenantInfo] = useState(() => readCache(host, slug))
   const [loading, setLoading] = useState(Boolean(slug))

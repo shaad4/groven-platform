@@ -18,7 +18,7 @@ export const authApi = {
     api.get(`/auth/check-slug/?slug=${slug}`),
 
 
-  //Global login (groven.in)
+  // Global login on the configured apex domain
   login: (data) =>
     api.post('/auth/login/', data),
 

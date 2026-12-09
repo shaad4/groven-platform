@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { PageSkeleton } from '../../components/ui/Skeleton'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -139,7 +140,7 @@ export default function AdminDashboardPage() {
                 >
                   <div>
                     <p className="text-[14px] font-medium text-text-main">{t.name}</p>
-                    <p className="text-[12px] text-text-dim">{t.slug}.groven.in</p>
+                    <p className="text-[12px] text-text-dim">{t.slug}.{APP_DOMAIN}</p>
                   </div>
                 </div>
               ))}
@@ -185,7 +186,7 @@ export default function AdminDashboardPage() {
                         </div>
                         <div>
                           <p className="text-[13px] font-medium text-text-main">{t.name}</p>
-                          <p className="text-[12px] text-text-dim">{t.slug}.groven.in</p>
+                          <p className="text-[12px] text-text-dim">{t.slug}.{APP_DOMAIN}</p>
                         </div>
                       </div>
                     </td>

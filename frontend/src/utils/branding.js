@@ -39,10 +39,4 @@ export function tenantCacheKey(hostname) {
   return `grove_tenant_branding:${hostname.toLowerCase()}`
 }
 
-export function tenantSlugForHost(hostname, domain = 'lvh.me') {
-  const host = hostname.toLowerCase()
-  const root = domain.toLowerCase().split(':')[0]
-  if (host === root || host === `www.${root}` || !host.endsWith(`.${root}`)) return null
-  const slug = host.slice(0, -(root.length + 1))
-  return slug && !slug.includes('.') && !['api', 'www', 'app'].includes(slug) ? slug : null
-}
+export { tenantSlugForHost } from './tenantDomain'

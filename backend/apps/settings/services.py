@@ -1,12 +1,9 @@
 import uuid
 
-import boto3
-from botocore.exceptions import ClientError
-from django.conf import settings
-
 from apps.clients.models import Client
 from apps.clients.repositories import ClientRepository
 from apps.common.logger import logger
+from apps.common.storage import get_storage
 from apps.tenants.models import TenantMembership
 
 from .repositories import TenantSettingsRepository, UserSettingsRepository
@@ -29,11 +26,7 @@ class FileTooLarge(Exception):
     pass
 
 
-class S3UploadError(Exception):
-    pass
-
-
-# S3 Helper
+# Public workspace image uploads. Request attachments use private storage.
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}
 MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
@@ -50,38 +43,15 @@ def _validate_image(file):
         raise FileTooLarge("File must be 2 MB or smaller.")
 
 
-def _upload_to_s3(file, folder: str) -> str:
-    """
-    Upload a file-like object to S3.
-    Returns the public URL.
-    Folder: 'logos' | 'avatars'
-    """
-    ext = file.name.rsplit(".", 1)[-1].lower() if "." in file.name else "jpg"
+def _upload_image(file, folder: str) -> str:
+    extensions = {
+        "image/jpeg": "jpg", "image/png": "png",
+        "image/webp": "webp", "image/svg+xml": "svg",
+    }
+    ext = extensions[file.content_type]
     key = f"{folder}/{uuid.uuid4()}.{ext}"
-
-    s3 = boto3.client(
-        "s3",
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_S3_REGION_NAME,
-    )
-
-    try:
-        s3.upload_fileobj(
-            file,
-            settings.AWS_STORAGE_BUCKET_NAME,
-            key,
-            ExtraArgs={"ContentType": file.content_type},
-        )
-    except ClientError as e:
-        logger.error("s3_upload_failed folder=%s error=%s", folder, str(e))
-        raise S3UploadError("File upload failed. Please try again.")
-
-    url = (
-        f"https://{settings.AWS_STORAGE_BUCKET_NAME}"
-        f".s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/{key}"
-    )
-    logger.info("s3_upload_success folder=%s key=%s", folder, key)
+    url = get_storage().upload_public(file, key, file.content_type)
+    logger.info("public_image_uploaded key=%s", key)
     return url
 
 
@@ -114,7 +84,7 @@ class ProfileService:
     @staticmethod
     def upload_avatar(user, file):
         _validate_image(file)
-        url = _upload_to_s3(file, folder="avatars")
+        url = _upload_image(file, folder=f"avatars/{user.id}")
         UserSettingsRepository.update_avatar(user, url)
         logger.info("profile_avatar_uploaded user_id=%s", user.id)
         return url
@@ -185,7 +155,7 @@ class WorkspaceService:
     @staticmethod
     def upload_logo(tenant, file):
         _validate_image(file)
-        url = _upload_to_s3(file, folder="logos")
+        url = _upload_image(file, folder=f"tenants/{tenant.id}/logos")
         TenantSettingsRepository.update_logo(tenant, url)
         logger.info("workspace_logo_uploaded tenant_id=%s", tenant.id)
         return url

@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.common.permissions import TrustedFrontendOrigin
 from apps.notifications.tasks import send_password_reset_email
 from apps.tenants.models import TenantMembership
 from apps.users.repositories import UserRepository
@@ -281,7 +282,8 @@ class ValidateInviteTokenView(APIView):
 
 class AcceptInviteView(APIView):
 
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         serializer = AcceptInviteSerializer(data=request.data)
@@ -332,7 +334,8 @@ class AcceptInviteView(APIView):
 
 class ClientLoginView(APIView):
 
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         email = request.data.get("email", "").lower().strip()

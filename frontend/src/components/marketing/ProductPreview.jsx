@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { Check, CheckCircle2, Clock3, FileText, LayoutDashboard, MessageSquare, Plus, Settings, Users } from 'lucide-react'
 
 const requests = [
@@ -11,7 +12,7 @@ export default function ProductPreview({ compact = false }) {
     <div className="overflow-hidden rounded-xl border border-border bg-layout-card text-left" aria-label="Illustrative Groven workspace preview">
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border px-4 sm:px-5">
         <div className="flex items-center gap-1.5" aria-hidden="true"><span className="h-2 w-2 rounded-full bg-border" /><span className="h-2 w-2 rounded-full bg-border" /><span className="h-2 w-2 rounded-full bg-border" /></div>
-        <span className="truncate text-[10px] font-medium text-text-dim">studio.groven.in / workspace</span>
+        <span className="truncate text-[10px] font-medium text-text-dim">studio.{APP_DOMAIN} / workspace</span>
         <span className="text-[9px] font-medium text-text-dim">Example workspace</span>
       </div>
       <div className={`grid ${compact ? '' : 'md:grid-cols-[176px_1fr]'}`}>

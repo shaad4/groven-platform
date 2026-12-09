@@ -19,7 +19,7 @@ class MessageAttachmentsSerializer(serializers.ModelSerializer):
         fields = ["id", "file_name", "file_type", "file_size_bytes", "download_url"]
 
     def get_download_url(self, obj):
-        return FileService.generate_download_url(obj.file.s3_key)
+        return FileService.generate_download_url(obj.file)
 
 
 class MessageSerializer(serializers.ModelSerializer):

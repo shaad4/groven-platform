@@ -19,8 +19,10 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.plans.urls import webhook_urlpatterns
+from config.health import readiness
 
 urlpatterns = [
+    path("api/health/", readiness, name="readiness"),
     path("admin/", admin.site.urls),
     path("api/auth/", include("apps.users.urls")),
     path("api/clients/", include("apps.clients.urls")),

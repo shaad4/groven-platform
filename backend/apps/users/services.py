@@ -54,7 +54,7 @@ class ProviderSignupService:
             user=user, expires_at=timezone.now() + timezone.timedelta(minutes=30)
         )
 
-        logger.info("user_registered user_id=%s email=%s", user.id, user.email)
+        logger.info("user_registered user_id=%s", user.id)
 
         return {"user": user, "verification_token": verification_token}
 
@@ -68,7 +68,7 @@ class ProviderSignupService:
         token = EmailVerificationTokenRepository.get_pending(token_value)
 
         if token is None:
-            logger.warning("email_verification_token_invalid token=%s", token_value)
+            logger.warning("email_verification_token_invalid")
             raise InvalidOrExpiredToken("Invalid or already-used verification token.")
 
         if token.expires_at < timezone.now():
@@ -83,7 +83,7 @@ class ProviderSignupService:
         EmailVerificationTokenRepository.expire_others(user, keep_id=token.id)
         EmailVerificationTokenRepository.mark_used(token)
 
-        logger.info("user_verified_email user_id=%s email=%s", user.id, user.email)
+        logger.info("user_verified_email user_id=%s", user.id)
 
         return {"user": user}
 
@@ -164,7 +164,7 @@ class PasswordResetService:
         user = UserRepository.get_by_email(email)
         if user is None or not user.is_active:
             logger.warning(
-                "password_reset_requested_for_invalid_user email=%s", user.email
+                "password_reset_requested_for_unavailable_user"
             )
             return None
 
@@ -174,7 +174,7 @@ class PasswordResetService:
             user=user, expires_at=timezone.now() + timezone.timedelta(minutes=30)
         )
 
-        logger.info("password_reset_requested user=%s email=%s", user.id, user.email)
+        logger.info("password_reset_requested user=%s", user.id)
 
         return {"user": user, "reset_token": reset_token}
 

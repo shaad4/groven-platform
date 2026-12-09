@@ -17,6 +17,7 @@ import { useDispatch } from 'react-redux'
 import { setStatus, removeConnection } from '../features/ws/wsSlice'
 
 import { wsUrl } from '../utils/urls'
+import { getSubdomain } from '../utils/domain'
 
 import { syncDeviceNotifications } from '../utils/deviceNotifications'
 
@@ -91,9 +92,7 @@ export function BadgeProvider({ children }) {
 
   useEffect(() => {
     if (userRole === 'client') return
-    const hostname = window.location.hostname
-    const isSubdomain = hostname.split('.').length >= 3
-    if (!isSubdomain) return  
+    if (!getSubdomain()) return
     loadBadges()
     const interval = setInterval(loadBadges, 30_000)
     return () => clearInterval(interval)
@@ -143,13 +142,8 @@ export function BadgeProvider({ children }) {
   const connectFeed = useCallback(() => {
     if (unmounted.current || !accessToken || !userId) return
 
-    const hostname = window.location.hostname
-    const parts = hostname.split('.')
-
-    const isSubdomain = parts.length >= 3 
-    if (!isSubdomain) return
-
-    const tenant = parts[0]
+    const tenant = getSubdomain()
+    if (!tenant) return
 
     const url = wsUrl(
       `/ws/feed/?token=${accessToken}&tenant=${tenant}`
@@ -225,8 +219,7 @@ export function BadgeProvider({ children }) {
 
   useEffect(() => {
     unmounted.current = false
-    const isSubdomain = window.location.hostname.split('.').length >= 3
-    if (user && accessToken && isSubdomain) {
+    if (user && accessToken && getSubdomain()) {
       connectFeed()
       loadNotifications()
     }

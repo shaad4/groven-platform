@@ -298,6 +298,8 @@ class FileRepository:
         file_extension,
         delivery=None,
         is_delivery_file=False,
+        storage_provider="",
+        storage_bucket="",
     ):
 
         return File.objects.create(
@@ -307,6 +309,8 @@ class FileRepository:
             file_name=file_name,
             file_url=file_url,
             s3_key=s3_key,
+            storage_provider=storage_provider,
+            storage_bucket=storage_bucket,
             file_size_bytes=file_size_bytes,
             file_type=file_type,
             file_extension=file_extension,

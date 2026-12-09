@@ -130,7 +130,7 @@ class TestUserViews:
         assert "access" in response.data["data"]
 
 @pytest.mark.django_db
-def test_refresh_accepts_expired_access_header(api_client, provider_user):
+def test_refresh_accepts_expired_access_header(api_client, provider_user, settings):
     from datetime import timedelta
     from rest_framework_simplejwt.tokens import RefreshToken
     refresh = RefreshToken.for_user(provider_user)
@@ -138,6 +138,6 @@ def test_refresh_accepts_expired_access_header(api_client, provider_user):
     access.set_exp(lifetime=timedelta(seconds=-1))
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
     api_client.cookies["refresh_token"] = str(refresh)
-    response = api_client.post("/api/auth/token/refresh/", {}, format="json")
+    response = api_client.post("/api/auth/token/refresh/", {}, format="json", HTTP_ORIGIN=settings.FRONTEND_URL)
     assert response.status_code == 200
     assert response.data["access"]

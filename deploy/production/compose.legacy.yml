@@ -1,0 +1,10 @@
+# Add only while the origin frontend is a live compatibility/rollback target.
+services:
+  nginx:
+    volumes:
+      - type: bind
+        source: ${LEGACY_FRONTEND_DIR:?Set the preserved frontend artifact directory}
+        target: /srv/frontend
+        read_only: true
+        bind:
+          create_host_path: false

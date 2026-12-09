@@ -1,3 +1,4 @@
+import { getSubdomain } from '../../utils/domain'
 import { InlinePending } from '../ui/Skeleton'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import {
@@ -203,7 +204,7 @@ export default function ChatPanel({
   }, [input])
 
   // WebSocket 
-  const tenant = window.location.hostname.split('.')[0]
+  const tenant = getSubdomain()
   const socketUrl = accessToken
     ? wsUrl(`/ws/chat/${requestId}/?token=${accessToken}&tenant=${tenant}`)
     : null

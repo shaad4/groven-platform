@@ -10,7 +10,7 @@ from .serializers import (ClientNotificationSerializer, DisplayNameSerializer,
                           ProviderNotificationSerializer,
                           WorkspaceUpdateSerializer)
 from .services import (DeleteAccountService, FileTooLarge, InvalidFileType,
-                       NotificationService, ProfileService, S3UploadError,
+                       NotificationService, ProfileService,
                        SlugAlreadyTaken, WorkspaceService,
                        WrongCurrentPassword)
 
@@ -119,8 +119,6 @@ class AvatarUploadView(APIView):
             return Response({"success": False, "message": str(e)}, status=400)
         except FileTooLarge as e:
             return Response({"success": False, "message": str(e)}, status=400)
-        except S3UploadError as e:
-            return Response({"success": False, "message": str(e)}, status=500)
 
         return Response(
             {
@@ -208,8 +206,6 @@ class LogoUploadView(APIView):
             return Response({"success": False, "message": str(e)}, status=400)
         except FileTooLarge as e:
             return Response({"success": False, "message": str(e)}, status=400)
-        except S3UploadError as e:
-            return Response({"success": False, "message": str(e)}, status=500)
 
         return Response(
             {

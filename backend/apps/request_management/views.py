@@ -23,7 +23,7 @@ from .serializers import (AddNoteSerializer, ConfirmUploadSerializer,
 from .services import (DeliveryNotFound, FileService,
                        ForbiddenStatusTransition,
                        RequestLimitExceeded, RequestNotEditable,
-                       RequestNotFound, RequestService, S3PresignError)
+                       RequestNotFound, RequestService)
 from .tasks import generate_request_summary
 
 # Create your views here.
@@ -487,7 +487,7 @@ class DeliveryView(APIView):
 class PresignedUploadView(APIView):
     """
     Step 1 of file upload.
-    Returns a presigned S3 POST URL. Frontend uploads directly to S3.
+    Returns a signed upload URL and method. Frontend uploads directly to storage.
     Then calls ConfirmUploadView to register the file in the DB.
     """
 
@@ -522,16 +522,15 @@ class PresignedUploadView(APIView):
                 {"success": False, "message": "Request not found."}, status=404
             )
 
-        try:
-            result = FileService.generate_presigned_upload_url(
-                tenant_id=str(tenant.id),
-                request_id=str(request_id),
-                file_name=serializer.validated_data["file_name"],
-                file_type=serializer.validated_data["file_type"],
-                uploaded_by_id=str(request.user.id),
-            )
-        except S3PresignError as e:
-            return Response({"success": False, "message": str(e)}, status=500)
+        result = FileService.generate_presigned_upload_url(
+            tenant_id=str(tenant.id),
+            request_id=str(request_id),
+            file_name=serializer.validated_data["file_name"],
+            file_type=serializer.validated_data["file_type"],
+            uploaded_by_id=str(request.user.id),
+            file_size_bytes=serializer.validated_data.get("file_size_bytes"),
+            upload_protocol=serializer.validated_data.get("upload_protocol"),
+        )
 
         return Response({"success": True, "data": result})
 
@@ -539,7 +538,7 @@ class PresignedUploadView(APIView):
 class ConfirmUploadView(APIView):
     """
     Step 2 of file upload.
-    After the frontend successfully uploads to S3, call this to register the File record.
+    After a successful object upload, verify and register the File record.
     """
 
     permission_classes = [IsAuthenticated]

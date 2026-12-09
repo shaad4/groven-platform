@@ -1,3 +1,5 @@
+import { APP_DOMAIN } from '../../utils/domain'
+import { appUrl } from '../../utils/urls'
 import { InlinePending } from '../ui/Skeleton'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { useState, useRef } from 'react'
@@ -457,7 +459,7 @@ const validate = () => {
                   </p>
 
                   <p className="mt-1 break-all text-[13px] font-medium text-primary-ink">
-                    {tenant?.slug}.groven.in/portal
+                    {tenant?.slug}.{APP_DOMAIN}/portal
                   </p>
                 </div>
 
@@ -509,7 +511,7 @@ const validate = () => {
                     Workspace URL
                   </span>
                   <p className="mt-0.5 break-all font-medium text-primary-ink">
-                    {tenant?.slug}.groven.in/portal
+                    {tenant?.slug}.{APP_DOMAIN}/portal
                   </p>
                 </div>
               </div>
@@ -704,8 +706,8 @@ const validate = () => {
           </p>
           <div className="mt-4 flex items-center gap-2 text-[13px]">
             <span className="text-text-dim">Portal:</span>
-            <span className="font-medium text-primary-ink">{tenant?.slug}.groven.in/portal</span>
-            <button aria-label="Copy portal link" onClick={() => navigator.clipboard.writeText(`https://${tenant?.slug}.groven.in/portal`)}>
+            <span className="font-medium text-primary-ink">{tenant?.slug}.{APP_DOMAIN}/portal</span>
+            <button aria-label="Copy portal link" onClick={() => navigator.clipboard.writeText(`https://${tenant?.slug}.{APP_DOMAIN}/portal`)}>
               <Copy size={13} className="text-text-dim hover:text-primary-ink transition-colors" />
             </button>
           </div>

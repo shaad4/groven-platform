@@ -1,16 +1,18 @@
-from django.conf import settings
+from django.utils.html import escape
 
-LOGO_URL = settings.LOGO_URL_BRANDING
+from apps.common.email.branding import email_branding
+from apps.common.email.links import frontend_url
 
 
 def build_verification_email(display_name, verify_url):
-    subject = "Verify your Groven account"
+    brand, home_url, logo_html, year = email_branding()
+    subject = f"Verify your {brand} account"
 
     # fallback plain text email
     text_content = f"""
     Hi {display_name},
 
-    Welcome to Groven 🌿
+    Welcome to {brand} 🌿
 
     Verify your email address:
 
@@ -18,7 +20,7 @@ def build_verification_email(display_name, verify_url):
 
     This verification link expires in 24 hours.
 
-    — The Groven Team
+    — The {brand} Team
     """
 
     # beautiful HTML email
@@ -28,7 +30,7 @@ def build_verification_email(display_name, verify_url):
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Verify your Groven account</title>
+      <title>Verify your {escape(brand)} account</title>
     </head>
     <body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#F8FAF9;-webkit-font-smoothing:antialiased;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAF9;padding:40px 16px;">
@@ -39,8 +41,8 @@ def build_verification_email(display_name, verify_url):
               <!-- Brand Logo Container -->
               <tr>
                 <td style="padding:40px 40px 24px 40px;">
-                  <a href="https://groven.in" style="display:inline-block; text-decoration:none;">
-                    <img src="{LOGO_URL}" alt="Groven" height="70" style="display:block;height:28px;width:auto;border:0;outline:none;text-decoration:none;">
+                  <a href="{escape(home_url)}" style="display:inline-block; text-decoration:none;">
+                    {logo_html}
                   </a>
                 </td>
               </tr>
@@ -52,8 +54,8 @@ def build_verification_email(display_name, verify_url):
                     Verify your email
                   </h1>
                   <p style="margin:0;font-size:14px;color:#606A64;line-height:20px;">
-                    Hi {display_name},<br/><br/>
-                    Welcome to Groven. You're one step away from launching your workspace.
+                    Hi {escape(display_name)},<br/><br/>
+                    Welcome to {escape(brand)}. You're one step away from launching your workspace.
                   </p>
                 </td>
               </tr>
@@ -64,7 +66,7 @@ def build_verification_email(display_name, verify_url):
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
                       <td align="center" style="border-radius:8px;background-color:#0F6E56;">
-                        <a href="{verify_url}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
+                        <a href="{escape(verify_url)}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
                           Verify Email Address
                         </a>
                       </td>
@@ -93,10 +95,10 @@ def build_verification_email(display_name, verify_url):
               <tr>
                 <td style="padding:32px 40px;background-color:#F8FAF9;border-top:1px solid #EAECEB;text-align:center;">
                   <p style="margin:0 0 6px 0;font-size:12px;color:#7A857F;line-height:16px;">
-                    © 2026 Groven. All rights reserved.
+                    © {year} {escape(brand)}. All rights reserved.
                   </p>
                   <p style="margin:0;font-size:11px;color:#A3AEA8;line-height:16px;">
-                    This link expires in 24 hours. If you didn't sign up for Groven, please ignore this email.
+                    This link expires in 24 hours. If you didn't sign up for {escape(brand)}, please ignore this email.
                   </p>
                 </td>
               </tr>
@@ -117,12 +119,13 @@ def build_verification_email(display_name, verify_url):
 
 
 def build_password_reset_email(display_name, reset_url):
-    subject = "Reset your Groven password"
+    brand, home_url, logo_html, year = email_branding()
+    subject = f"Reset your {brand} password"
 
     text_content = f"""
     Hi {display_name},
 
-    You requested a password reset for your Groven account.
+    You requested a password reset for your {brand} account.
 
     Reset your password here:
     {reset_url}
@@ -131,7 +134,7 @@ def build_password_reset_email(display_name, reset_url):
 
     If you didn't request this, ignore this email — your password won't change.
 
-    — The Groven Team
+    — The {brand} Team
     """
 
     html_content = f"""
@@ -140,7 +143,7 @@ def build_password_reset_email(display_name, reset_url):
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Reset your Groven password</title>
+      <title>Reset your {escape(brand)} password</title>
     </head>
     <body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#F8FAF9;-webkit-font-smoothing:antialiased;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAF9;padding:40px 16px;">
@@ -151,8 +154,8 @@ def build_password_reset_email(display_name, reset_url):
               <!-- Brand Logo Container -->
               <tr>
                 <td style="padding:40px 40px 24px 40px;">
-                  <a href="https://groven.in" style="display:inline-block; text-decoration:none;">
-                    <img src="{LOGO_URL}" alt="Groven" height="70" style="display:block;height:28px;width:auto;border:0;outline:none;text-decoration:none;">
+                  <a href="{escape(home_url)}" style="display:inline-block; text-decoration:none;">
+                    {logo_html}
                   </a>
                 </td>
               </tr>
@@ -164,8 +167,8 @@ def build_password_reset_email(display_name, reset_url):
                     Reset your password
                   </h1>
                   <p style="margin:0;font-size:14px;color:#606A64;line-height:20px;">
-                    Hi {display_name},<br/><br/>
-                    We received a request to reset your Groven password. Click the button below to choose a new one.
+                    Hi {escape(display_name)},<br/><br/>
+                    We received a request to reset your {escape(brand)} password. Click the button below to choose a new one.
                   </p>
                 </td>
               </tr>
@@ -176,7 +179,7 @@ def build_password_reset_email(display_name, reset_url):
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
                       <td align="center" style="border-radius:8px;background-color:#0F6E56;">
-                        <a href="{reset_url}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
+                        <a href="{escape(reset_url)}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
                           Reset Password
                         </a>
                       </td>
@@ -202,7 +205,7 @@ def build_password_reset_email(display_name, reset_url):
               <tr>
                 <td style="padding:32px 40px;background-color:#F8FAF9;border-top:1px solid #EAECEB;text-align:center;">
                   <p style="margin:0 0 6px 0;font-size:12px;color:#7A857F;line-height:16px;">
-                    © 2026 Groven. All rights reserved.
+                    © {year} {escape(brand)}. All rights reserved.
                   </p>
                 </td>
               </tr>
@@ -223,13 +226,15 @@ def build_password_reset_email(display_name, reset_url):
 
 
 def build_notification_email(notif):
+    brand, home_url, logo_html, year = email_branding()
     subject = notif.title
+    login_url = frontend_url("login")
 
     text_content = (
         f"Hi {notif.recipient.display_name},\n\n"
         f"{notif.body}\n\n"
-        f"Log in to Groven to view more details.\n\n"
-        f"— Groven"
+        f"Log in to {brand} to view more details:\n{login_url}\n\n"
+        f"— {brand}"
     )
 
     html_content = f"""
@@ -238,7 +243,7 @@ def build_notification_email(notif):
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{subject}</title>
+    <title>{escape(subject)}</title>
   </head>
 
   <body style="
@@ -277,18 +282,8 @@ def build_notification_email(notif):
             <!-- Logo -->
             <tr>
               <td style="padding:32px 40px 24px 40px;">
-                <a href="https://groven.in" style="display:inline-block; text-decoration:none;">
-                  <img
-                    src="{LOGO_URL}"
-                    alt="Groven"
-                    width="180"
-                    style="
-                      display:block;
-                      width:180px;
-                      height:auto;
-                      border:0;
-                    "
-                  >
+                <a href="{escape(home_url)}" style="display:inline-block; text-decoration:none;">
+                  {logo_html}
                 </a>
               </td>
             </tr>
@@ -303,7 +298,7 @@ def build_notification_email(notif):
                   color:#1A1F1C;
                   line-height:30px;
                 ">
-                  {notif.title}
+                  {escape(notif.title)}
                 </h1>
               </td>
             </tr>
@@ -317,7 +312,7 @@ def build_notification_email(notif):
                   line-height:1.8;
                   color:#5E6862;
                 ">
-                  Hi {notif.recipient.display_name},
+                  Hi {escape(notif.recipient.display_name)},
                 </p>
 
                 <p style="
@@ -326,7 +321,7 @@ def build_notification_email(notif):
                   line-height:1.8;
                   color:#5E6862;
                 ">
-                  {notif.body}
+                  {escape(notif.body)}
                 </p>
               </td>
             </tr>
@@ -351,7 +346,7 @@ def build_notification_email(notif):
                       color:#0C5744;
                       line-height:1.6;
                     ">
-                      🔔 This notification was delivered by Groven to keep your workspace activity up to date.
+                      🔔 This notification was delivered by {escape(brand)} to keep your workspace activity up to date.
                     </td>
                   </tr>
                 </table>
@@ -377,7 +372,7 @@ def build_notification_email(notif):
                       "
                     >
                       <a
-                        href="https://groven.in/login"
+                        href="{escape(login_url)}"
                         style="
                           display:inline-block;
                           padding:14px 28px;
@@ -387,7 +382,7 @@ def build_notification_email(notif):
                           font-weight:600;
                         "
                       >
-                        Open Groven
+                        Open {escape(brand)}
                       </a>
                     </td>
                   </tr>
@@ -419,7 +414,7 @@ def build_notification_email(notif):
                   font-size:11px;
                   color:#A3AEA8;
                 ">
-                  © 2026 Groven. All rights reserved.
+                  © {year} {escape(brand)}. All rights reserved.
                 </p>
 
               </td>
@@ -450,8 +445,11 @@ def build_weekly_summary_email(
     pending_requests,
     active_clients,
     completion_rate,
+    tenant_slug=None,
 ):
-    subject = f"Your Groven week — {tenant_name}"
+    brand, home_url, logo_html, year = email_branding()
+    login_url = frontend_url("dashboard", tenant_slug=tenant_slug)
+    subject = f"Your {brand} week — {tenant_name}"
 
     # Clean, comprehensive plain-text fallback
     text_content = (
@@ -462,7 +460,7 @@ def build_weekly_summary_email(
         f"  • Completion rate: {completion_rate}%\n"
         f"  • Pending requests: {pending_requests}\n"
         f"  • Active clients: {active_clients}\n\n"
-        f"Log in to your workspace dashboard to see the full picture.\n\n— Groven"
+        f"Log in to your workspace dashboard to see the full picture:\n{login_url}\n\n— {brand}"
     )
 
     # Bulletproof, modern SaaS layout styled with standard cross-client HTML practices
@@ -472,7 +470,7 @@ def build_weekly_summary_email(
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>{subject}</title>
+      <title>{escape(subject)}</title>
     </head>
     <body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#F8FAF9;-webkit-font-smoothing:antialiased;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F8FAF9;padding:40px 16px;">
@@ -483,8 +481,8 @@ def build_weekly_summary_email(
               <!-- Brand Logo Container -->
               <tr>
                 <td style="padding:40px 40px 24px 40px;">
-                  <a href="https://groven.in" style="display:inline-block; text-decoration:none;">
-                    <img src="{LOGO_URL}" alt="Groven" height="70" style="display:block;height:28px;width:auto;border:0;outline:none;text-decoration:none;">
+                  <a href="{escape(home_url)}" style="display:inline-block; text-decoration:none;">
+                    {logo_html}
                   </a>
                 </td>
               </tr>
@@ -496,7 +494,7 @@ def build_weekly_summary_email(
                     Your week at a glance
                   </h1>
                   <p style="margin:0;font-size:14px;color:#606A64;line-height:20px;">
-                    Here is how <strong>{tenant_name}</strong> performed over the last 7 days, {display_name}.
+                    Here is how <strong>{escape(tenant_name)}</strong> performed over the last 7 days, {escape(display_name)}.
                   </p>
                 </td>
               </tr>
@@ -558,7 +556,7 @@ def build_weekly_summary_email(
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
                       <td align="center" style="border-radius:8px;background-color:#0F6E56;">
-                        <a href="https://groven.in/login" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
+                        <a href="{escape(login_url)}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
                           Open Dashboard
                         </a>
                       </td>
@@ -571,7 +569,7 @@ def build_weekly_summary_email(
               <tr>
                 <td style="padding:32px 40px;background-color:#F8FAF9;border-top:1px solid #EAECEB;text-align:center;">
                   <p style="margin:0 0 6px 0;font-size:12px;color:#7A857F;line-height:16px;">
-                    © 2026 Groven. All rights reserved.
+                    © {year} {escape(brand)}. All rights reserved.
                   </p>
                   <p style="margin:0;font-size:11px;color:#A3AEA8;line-height:16px;">
                     You are receiving this digest summary as an active workspace administrator.
