@@ -90,6 +90,19 @@ class RouteTests(unittest.TestCase):
             apply_bypasses(client, route_plan(PUBLIC))
         self.assertEqual(client.calls, [])
 
+    def test_fresh_release_rejects_existing_worker_routes_before_mutation(self):
+        client = FakeCloudflare([{"id": "existing", "pattern": "tenant.example.com/*", "script": "test-frontend"}])
+        plan = route_plan({**PUBLIC, "FRESH_FRONTEND_DEPLOYMENT": "true"})
+        with self.assertRaisesRegex(RuntimeError, "Fresh deployment"):
+            apply_bypasses(client, plan)
+        self.assertEqual(client.calls, [])
+
+    def test_fresh_release_allows_first_route_setup(self):
+        client = FakeCloudflare()
+        plan = route_plan({**PUBLIC, "FRESH_FRONTEND_DEPLOYMENT": "true"})
+        apply_bypasses(client, plan)
+        verify_routes(client, plan, require_frontend=False)
+
     def test_postdeploy_verification_detects_lost_bypass(self):
         client = FakeCloudflare()
         plan = route_plan(PUBLIC)

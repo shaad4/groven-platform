@@ -101,6 +101,10 @@ Once a Worker owns wildcard traffic, do not dispatch `canary` mode for that same
 
 `/grove-admin/*` remains React frontend navigation. Django `/admin/` and `/static/` are served by the API host; add legacy bypasses only when verified consumers require them. `/assets/*` is Vite output. The dynamic manifest stays on the origin, and Nginx preserves Host when forwarding it to Django.
 
+## First frontend release without an existing frontend
+
+For a genuinely fresh installation with no previous frontend assets, deploy and verify the backend first. Dispatch the release with `deploy_frontend=true`, `fresh_frontend_deployment=true`, and an empty `previous_frontend_run_id`. No origin asset capture or rollback artifact is produced. The route helper rejects this mode if the configured Worker already owns any routes in the zone. Existing route conflict checks and backend readiness checks still apply. The operator must independently confirm that no previous frontend needs preservation. Use wildcard mode for a fresh installation with no existing tenant canary; alternatively configure a valid canary hostname. The first release publishes `frontend-raw` and `frontend-current`; use its run ID for all subsequent frontend releases and leave the fresh option unchecked. There is no previous frontend rollback target for the first release.
+
 ## Release and recovery procedure
 
 1. Reconcile live patches and verify recovery first. Configure exact volumes/images, registry access, the private application environment and the public deployment environment. Preserve an origin frontend artifact with its `index.html`, hashed assets and public files for migration fallback.

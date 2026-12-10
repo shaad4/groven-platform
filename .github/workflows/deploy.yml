@@ -27,6 +27,10 @@ on:
         type: choice
         options: [canary, wildcard]
         default: canary
+      fresh_frontend_deployment:
+        description: First frontend release only; no previous assets exist
+        type: boolean
+        default: false
       previous_frontend_run_id:
         description: Prior successful release run with frontend-raw artifact; blank captures prepared origin assets
         type: string
@@ -50,6 +54,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_ref }}
+      - name: Validate release inputs
+        env:
+          FRESH_FRONTEND: ${{ inputs.fresh_frontend_deployment }}
+          DEPLOY_FRONTEND: ${{ inputs.deploy_frontend }}
+          PREVIOUS_RUN: ${{ inputs.previous_frontend_run_id }}
+        run: |
+          if [[ "$FRESH_FRONTEND" == true && ( "$DEPLOY_FRONTEND" != true || -n "$PREVIOUS_RUN" ) ]]; then
+            echo 'Fresh frontend requires frontend deployment and no previous run ID.' >&2
+            exit 1
+          fi
       - name: Resolve the selected ref once
         id: metadata
         run: |
@@ -149,6 +163,7 @@ jobs:
       CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
       CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
       CLOUDFLARE_COMPATIBILITY_DATE: ${{ vars.CLOUDFLARE_COMPATIBILITY_DATE }}
+      FRESH_FRONTEND_DEPLOYMENT: ${{ inputs.fresh_frontend_deployment }}
       EDGE_MODE: ${{ inputs.edge_mode }}
       CANARY_HOSTNAME: ${{ vars.CANARY_HOSTNAME }}
       LEGACY_ORIGIN_PREFIXES: ${{ vars.LEGACY_ORIGIN_PREFIXES }}
@@ -179,7 +194,7 @@ jobs:
       - name: Preserve the raw build before merging compatibility assets
         run: python -c 'import shutil; shutil.copytree("frontend/dist", ".deploy/frontend-raw")'
       - name: Download the previous deployed frontend
-        if: inputs.previous_frontend_run_id != ''
+        if: ${{ !inputs.fresh_frontend_deployment && inputs.previous_frontend_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
           name: frontend-raw
@@ -187,16 +202,18 @@ jobs:
           run-id: ${{ inputs.previous_frontend_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Capture prepared origin assets for the first edge release
-        if: inputs.previous_frontend_run_id == ''
+        if: ${{ !inputs.fresh_frontend_deployment && inputs.previous_frontend_run_id == '' }}
         env:
           INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
           INSTABOX_MACHINE: ${{ vars.INSTABOX_MACHINE }}
           LEGACY_FRONTEND_DIR: ${{ vars.LEGACY_FRONTEND_DIR }}
         run: python deploy/production/fetch_origin_assets.py .deploy/previous
       - name: Retain both generations and prepare rollback
+        if: ${{ !inputs.fresh_frontend_deployment }}
         id: assets
         run: python deploy/production/assets.py .deploy/previous frontend/dist --rollback-output .deploy/frontend-rollback
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.fresh_frontend_deployment }}
         with:
           name: frontend-rollback
           path: .deploy/frontend-rollback
