@@ -115,7 +115,7 @@ services:
           create_host_path: false
       - staticfiles:/srv/static:ro
     healthcheck:
-      test: [CMD, wget, --quiet, --output-document=-, http://localhost/healthz]
+      test: [CMD, wget, --quiet, --output-document=-, http://127.0.0.1/healthz]
       interval: 10s
       timeout: 5s
       retries: 6
