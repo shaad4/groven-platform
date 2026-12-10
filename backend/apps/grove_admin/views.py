@@ -1,12 +1,12 @@
 from django.conf import settings
 from django.core.paginator import Paginator
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.common.logger import logger
+from apps.common.permissions import TrustedFrontendOrigin
 from apps.users.models import User
 from apps.users.utils import set_auth_cookies
 
@@ -33,7 +33,10 @@ def _client_ip(request):
 
 
 class GroveAdminTokenRefreshView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [TrustedFrontendOrigin]
+    # The valid HttpOnly refresh cookie authenticates this request. An expired
+    # access token added by the browser interceptor must not reject it first.
+    authentication_classes = []
 
     def post(self, request):
         raw_token = request.COOKIES.get("grove_admin_refresh")
@@ -54,7 +57,7 @@ class GroveAdminTokenRefreshView(APIView):
             )
 
         user_id = refresh.payload.get("user_id")
-        admin_user = User.objects.filter(id=user_id, is_superuser=True).first()
+        admin_user = User.objects.filter(id=user_id, is_superuser=True, is_active=True).first()
         if not admin_user:
             logger.warning(
                 f"[grove_admin_auth] Refresh attempted with a non-superuser token (user_id={user_id})."
@@ -73,7 +76,8 @@ class GroveAdminTokenRefreshView(APIView):
 
 
 class GroveAdminLoginView(APIView):
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         serializer = GroveAdminLoginSerializer(data=request.data)
@@ -368,7 +372,8 @@ class AdminPlanUpdateView(APIView):
 
 
 class GroveAdminLogoutView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [TrustedFrontendOrigin]
+    authentication_classes = []
 
     def post(self, request):
         response = Response({"success": True})
@@ -376,6 +381,6 @@ class GroveAdminLogoutView(APIView):
             "grove_admin_refresh",
             path="/",
             domain=settings.COOKIE_DOMAIN,
-            samesite="None",
+            samesite=settings.AUTH_COOKIE_SAMESITE,
         )
         return response

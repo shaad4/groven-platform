@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../utils/domain'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -86,7 +87,7 @@ export default function WorkspaceSetupPage() {
   }, [slug])
 
   const workspaceUrl = useMemo(
-    () => (slug ? `${slug}.groven.in` : 'your-slug.groven.in'),
+    () => (slug ? `${slug}.${APP_DOMAIN}` : `your-slug.${APP_DOMAIN}`),
     [slug]
   )
 
@@ -224,7 +225,7 @@ export default function WorkspaceSetupPage() {
                   className="min-w-0 flex-1 bg-transparent text-[14px] text-text-main outline-none placeholder:text-text-dim"
                 />
 
-                <span className="text-xs text-text-dim">.groven.in</span>
+                <span className="text-xs text-text-dim">.{APP_DOMAIN}</span>
                 {/* Inline Status Indicators */}
                 {slugStatus === 'checking' && (
                   <InlinePending label="Checking workspace address" />

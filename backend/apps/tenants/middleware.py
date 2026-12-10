@@ -2,8 +2,7 @@ from django.http import JsonResponse
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.tenants.models import Tenant, TenantMembership
-
-EXCLUDED_SUBDOMAINS = {"api", "www", "admin"}
+from apps.tenants.domains import tenant_slug_for_host, valid_tenant_slug
 
 SKIP_MEMBERSHIP_CHECK_PATHS = {
     "/api/auth/token/refresh/",
@@ -21,29 +20,17 @@ class TenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        host = request.get_host().split(":")[0]
-        parts = host.split(".")
-
-        is_subdomain = (len(parts) == 3) or (
-            len(parts) == 2 and parts[1] == "localhost"
-        )
-
+        host_slug = tenant_slug_for_host(request.get_host())
+        header_slug = request.headers.get("X-Tenant-Slug")
         request.tenant = None
-
-        if is_subdomain and parts[0] not in EXCLUDED_SUBDOMAINS:
-            slug = parts[0]
+        if header_slug and (not valid_tenant_slug(header_slug) or (host_slug and header_slug != host_slug)):
+            return JsonResponse({"success": False, "message": "Invalid workspace context."}, status=400)
+        slug = host_slug or header_slug
+        if slug:
             try:
                 request.tenant = Tenant.objects.get(slug=slug, is_active=True)
             except Tenant.DoesNotExist:
-                pass
-
-        if request.tenant is None:
-            slug = request.headers.get("X-Tenant-Slug")
-            if slug and slug not in EXCLUDED_SUBDOMAINS:
-                try:
-                    request.tenant = Tenant.objects.get(slug=slug, is_active=True)
-                except Tenant.DoesNotExist:
-                    pass
+                return JsonResponse({"success": False, "message": "Workspace not found."}, status=404)
 
         if (
             request.tenant is not None

@@ -43,6 +43,6 @@ describe('tenant branding isolation', () => {
   })
   test('recognizes production and local tenant hosts', () => {
     expect(tenantSlugForHost('studio.groven.in', 'groven.in')).toBe('studio')
-    expect(tenantSlugForHost('studio.lvh.me')).toBe('studio')
+    expect(tenantSlugForHost('studio.lvh.me', 'lvh.me')).toBe('studio')
   })
 })

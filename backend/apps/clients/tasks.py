@@ -3,19 +3,22 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.core.cache import cache
-from django.core.mail import send_mail
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.clients.models import Client, Invite
+from apps.common.email.branding import email_branding
+from apps.common.email.links import email_key, frontend_url
+from apps.common.email.tasks import RedactedEmailTask
 from apps.common.logger import logger
+from apps.notifications.tasks import queue_email
 from apps.request_management.models import Request
 
 CLIENT_INSIGHT_TTL = settings.CLIENT_INSIGHT_TTL
 
 
-@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+@shared_task(base=RedactedEmailTask)
 def send_client_invite_email(
-    self,
     client_email: str,
     client_name: str,
     provider_name: str,
@@ -23,15 +26,16 @@ def send_client_invite_email(
     invite_token: str,
 ):
 
-    frontend_base = settings.FRONTEND_URL
-    base = frontend_base.replace("https://", "").replace("http://", "")
-    accept_url = f"https://{tenant_slug}.{base}/accept-invite?token={invite_token}"
+    brand, home_url, logo_html, year = email_branding()
+    accept_url = frontend_url(
+        "accept-invite", tenant_slug=tenant_slug, query={"token": invite_token},
+    )
 
-    subject = f"You've been invited to {provider_name}'s workspace on Groven"
+    subject = f"You've been invited to {provider_name}'s workspace on {brand}"
 
     message = f"""Hi {client_name},
 
-{provider_name} has invited you to their client workspace on Groven.
+{provider_name} has invited you to their client workspace on {brand}.
 
 Click the link below to set your password and get started:
 
@@ -41,10 +45,9 @@ This link expires in 48 hours.
 
 If you weren't expecting this invite, you can ignore this email.
 
-— The Groven Team
+— The {brand} Team
 """
 
-    LOGO_URL = settings.LOGO_URL_BRANDING
     html_message = f"""
     <!DOCTYPE html>
     <html>
@@ -62,8 +65,8 @@ If you weren't expecting this invite, you can ignore this email.
               <!-- Brand Logo Container -->
               <tr>
                 <td style="padding:40px 40px 24px 40px;">
-                  <a href="https://groven.in" style="display:inline-block; text-decoration:none;">
-                    <img src="{LOGO_URL}" alt="Groven" height="70" style="display:block;height:28px;width:auto;border:0;outline:none;text-decoration:none;">
+                  <a href="{escape(home_url)}" style="display:inline-block; text-decoration:none;">
+                    {logo_html}
                   </a>
                 </td>
               </tr>
@@ -75,8 +78,8 @@ If you weren't expecting this invite, you can ignore this email.
                     You've been invited
                   </h1>
                   <p style="margin:0;font-size:14px;color:#606A64;line-height:20px;">
-                    Hi {client_name},<br/><br/>
-                    <strong>{provider_name}</strong> has invited you to their workspace on Groven. Click the link below to set your password and get started.
+                    Hi {escape(client_name)},<br/><br/>
+                    <strong>{escape(provider_name)}</strong> has invited you to their workspace on {escape(brand)}. Click the link below to set your password and get started.
                   </p>
                 </td>
               </tr>
@@ -87,7 +90,7 @@ If you weren't expecting this invite, you can ignore this email.
                   <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
                       <td align="center" style="border-radius:8px;background-color:#0F6E56;">
-                        <a href="{accept_url}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
+                        <a href="{escape(accept_url)}" target="_blank" style="border:1px solid #0F6E56;border-radius:8px;color:#ffffff;display:inline-block;font-size:14px;font-weight:600;padding:14px 28px;text-decoration:none;">
                           Accept Invite & Set Password
                         </a>
                       </td>
@@ -113,10 +116,10 @@ If you weren't expecting this invite, you can ignore this email.
               <tr>
                 <td style="padding:32px 40px;background-color:#F8FAF9;border-top:1px solid #EAECEB;text-align:center;">
                   <p style="margin:0 0 6px 0;font-size:12px;color:#7A857F;line-height:16px;">
-                    © 2026 Groven. All rights reserved.
+                    © {year} {escape(brand)}. All rights reserved.
                   </p>
                   <p style="margin:0;font-size:11px;color:#A3AEA8;line-height:16px;">
-                    Groven — Client Portal
+                    {escape(brand)} — Client Portal
                   </p>
                 </td>
               </tr>
@@ -129,17 +132,11 @@ If you weren't expecting this invite, you can ignore this email.
     </html>
     """
 
-    try:
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[client_email],
-            html_message=html_message,
-            fail_silently=False,
-        )
-    except Exception as exc:
-        raise self.retry(exc=exc)
+    return queue_email(
+        email_data={"subject": subject, "text_content": message, "html_content": html_message},
+        recipients=[client_email],
+        idempotency_key=email_key("invite", invite_token),
+    )
 
 
 @shared_task

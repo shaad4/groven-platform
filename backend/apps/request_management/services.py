@@ -2,15 +2,19 @@ import hashlib
 import uuid
 from django.core import signing
 from rest_framework.exceptions import ValidationError
-import boto3
-from botocore.client import Config
-from botocore.exceptions import ClientError
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F
 
 from apps.common.logger import logger
+from apps.common.storage import (
+    ObjectLocation,
+    ObjectNotFound,
+    file_location,
+    get_storage,
+    private_location,
+)
 from apps.notifications.models import Notification
 from apps.notifications.utils import create_notification
 from apps.tenants.models import TenantUsage
@@ -41,10 +45,6 @@ class RequestNotEditable(Exception):
 
 
 class FileNotFound(Exception):
-    pass
-
-
-class S3PresignError(Exception):
     pass
 
 
@@ -461,62 +461,58 @@ class FileService:
 
     @staticmethod
     def generate_presigned_upload_url(
-        tenant_id, request_id, file_name, file_type, uploaded_by_id
+        tenant_id, request_id, file_name, file_type, uploaded_by_id,
+        file_size_bytes=None, upload_protocol=None,
     ):
-        """
-        Returns a presigned S3 POST URL.
-        """
-
-        s3 = boto3.client(
-            "s3",
-            region_name=settings.AWS_S3_REGION_NAME,
-            endpoint_url=f"https://s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            config=Config(
-                signature_version="s3v4",
-                s3={"addressing_style": "virtual"},
-            ),
-        )
-
+        """Grant one upload, bound to its user, tenant, request, and metadata."""
+        if upload_protocol not in (None, "method"):
+            raise ValidationError("Unsupported file upload protocol.")
+        if file_size_bytes is not None and not 0 < file_size_bytes <= settings.STORAGE_MAX_FILE_SIZE_BYTES:
+            raise ValidationError("The file exceeds the configured upload limit.")
+        location = private_location()
+        if upload_protocol is None and location.provider != "s3":
+            # Older installed bundles only understand multipart S3 POST grants.
+            # Keep them working only when an explicit legacy S3 target remains.
+            if (settings.LEGACY_STORAGE_PROVIDER == "s3"
+                    and settings.LEGACY_STORAGE_BUCKET):
+                location = file_location(None)
+            else:
+                raise ValidationError(
+                    "Reload this page before uploading files to use the updated uploader.",
+                    code="reload_required",
+                )
         extension = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
         upload = signing.dumps({
+            "version": 2,
             "tenant": str(tenant_id), "request": str(request_id),
             "user": str(uploaded_by_id), "type": file_type,
             "name": hashlib.sha256(file_name.encode()).hexdigest(),
+            "size": file_size_bytes,
             "nonce": uuid.uuid4().hex,
+            "provider": location.provider, "bucket": location.bucket,
+            # Cleanup must respect the original grant lifetime after settings change.
+            "upload_ttl": settings.STORAGE_UPLOAD_TTL,
+            "confirm_ttl": settings.STORAGE_CONFIRM_TTL,
         }, salt="file-upload", compress=True)
-        s3_key = f"tenants/{tenant_id}/requests/{request_id}/{upload}"
-
-        try:
-            presigned = s3.generate_presigned_post(
-                Bucket=settings.AWS_STORAGE_BUCKET_NAME,
-                Key=s3_key,
-                Fields={"Content-Type": file_type},
-                Conditions=[
-                    {"Content-Type": file_type},
-                    ["content-length-range", 1, 50 * 1024 * 1024],  # max 50 MB
-                ],
-                ExpiresIn=300,  # 5 minutes
-            )
-        except ClientError as e:
-            raise S3PresignError(f"Could not generate upload URL: {e}")
+        s3_key = f"tenants/{tenant_id}/requests/{request_id}/pending/{upload}"
+        presigned = get_storage(location.provider).presign_upload(
+            location.bucket, s3_key, file_type, settings.STORAGE_MAX_FILE_SIZE_BYTES
+        )
         return {
-            "upload_url": presigned["url"],
-            "fields": presigned["fields"],
+            **presigned,
             "s3_key": s3_key,
             "extension": extension,
         }
 
     @staticmethod
+    @transaction.atomic
     def confirm_upload(
         tenant, request_id, uploaded_by, file_name, s3_key, file_size_bytes, file_type
     ):
-        """
-        Called by the frontend after a successful S3 upload.
-        Creates the File record pointing at the now-live S3 object.
-        """
-        request_obj = RequestRepository.get_by_id(request_id, tenant.id)
+        """Verify storage metadata, then promote the object and register it once."""
+        request_obj = Request.objects.select_for_update().filter(
+            id=request_id, tenant=tenant, is_deleted=False
+        ).first()
         if not request_obj:
             raise RequestNotFound("Request not found.")
 
@@ -524,44 +520,68 @@ class FileService:
         try:
             if not s3_key.startswith(prefix):
                 raise signing.BadSignature("Wrong request")
-            upload = signing.loads(s3_key[len(prefix):], salt="file-upload", max_age=900)
+            suffix = s3_key[len(prefix):]
+            token = suffix.removeprefix("pending/")
+            upload = signing.loads(token, salt="file-upload", max_age=settings.STORAGE_CONFIRM_TTL)
             expected = {"tenant": str(tenant.id), "request": str(request_id),
                         "user": str(uploaded_by.id), "type": file_type,
                         "name": hashlib.sha256(file_name.encode()).hexdigest()}
             if any(upload.get(key) != value for key, value in expected.items()):
                 raise signing.BadSignature("Upload details changed")
-        except (signing.BadSignature, ValueError, TypeError):
+            if upload.get("size") is not None and upload["size"] != file_size_bytes:
+                raise signing.BadSignature("Upload size changed")
+            nonce = uuid.UUID(upload["nonce"]).hex
+            if upload.get("version") == 2:
+                if not suffix.startswith("pending/"):
+                    raise signing.BadSignature("Wrong upload path")
+                location = ObjectLocation(upload["provider"], upload["bucket"])
+            else:
+                # In-flight grants issued before this release keep their provider.
+                location = file_location(None)
+        except (signing.BadSignature, ValueError, TypeError, KeyError, AttributeError):
             raise ValidationError("Invalid or expired upload. Request a new upload URL.")
 
-        s3 = boto3.client("s3", region_name=settings.AWS_S3_REGION_NAME,
-                          aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                          aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY)
+        final_key = f"{prefix}files/{nonce}"
+        existing = File.objects.filter(
+            tenant=tenant, request=request_obj, s3_key__in=[s3_key, final_key]
+        ).first()
+        if existing:
+            if existing.is_deleted:
+                raise ValidationError("This upload has already been used and deleted.")
+            return existing
+
+        storage = get_storage(location.provider)
         try:
-            metadata = s3.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=s3_key)
-        except ClientError:
-            raise ValidationError("Uploaded object could not be verified.")
-        if (metadata["ContentLength"] != file_size_bytes
-                or not 0 < file_size_bytes <= 50 * 1024 * 1024
+            metadata = storage.head(location.bucket, s3_key)
+        except ObjectNotFound as exc:
+            raise ValidationError("Uploaded object could not be verified.") from exc
+        if (metadata.get("ContentLength") != file_size_bytes
+                or not 0 < file_size_bytes <= settings.STORAGE_MAX_FILE_SIZE_BYTES
                 or metadata.get("ContentType") != file_type):
             raise ValidationError("Uploaded object does not match the supplied details.")
+        etag = metadata.get("ETag")
+        if not etag:
+            raise ValidationError("Uploaded object could not be verified.")
+        storage.finalize(location.bucket, s3_key, final_key, etag)
+        final_metadata = storage.head(location.bucket, final_key)
+        if (final_metadata.get("ContentLength") != file_size_bytes
+                or final_metadata.get("ContentType") != file_type):
+            raise ValidationError("Uploaded object changed during confirmation. Please upload it again.")
 
-        existing = File.objects.filter(tenant=tenant, request=request_obj,
-                                       s3_key=s3_key, is_deleted=False).first()
-        if existing:
-            return existing
         extension = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
-        file_url = f"https://{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/{s3_key}"
-
         file_obj = FileRepository.create(
             tenant=tenant,
             request_obj=request_obj,
             uploaded_by=uploaded_by,
             file_name=file_name,
-            s3_key=s3_key,
-            file_url=file_url,
+            s3_key=final_key,
+            storage_provider=location.provider,
+            storage_bucket=location.bucket,
+            # Private objects have no persistent public URL; sign on authorized reads.
+            file_url="",
             file_size_bytes=file_size_bytes,
             file_type=file_type,
-            file_extension=extension,
+            file_extension=extension[:20],
         )
 
         RequestActivityRepository.log(
@@ -576,28 +596,8 @@ class FileService:
         return file_obj
 
     @staticmethod
-    def generate_download_url(s3_key):
-
-        if not s3_key:
+    def generate_download_url(file_obj):
+        if not file_obj.s3_key:
             return None
-
-        s3 = boto3.client(
-            "s3",
-            region_name=settings.AWS_S3_REGION_NAME,
-            endpoint_url=f"https://s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            config=Config(
-                signature_version="s3v4",
-                s3={"addressing_style": "virtual"},
-            ),
-        )
-
-        return s3.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
-                "Key": s3_key,
-            },
-            ExpiresIn=300,
-        )
+        location = file_location(file_obj)
+        return get_storage(location.provider).download_url(location.bucket, file_obj.s3_key)

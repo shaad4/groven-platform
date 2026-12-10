@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from datetime import timedelta
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
 
 from celery.schedules import crontab
 from corsheaders.defaults import default_headers
@@ -21,6 +23,11 @@ from decouple import config
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def env_list(name, default=""):
+    """Read a comma-separated setting without retaining empty entries."""
+    return [value.strip() for value in config(name, default=default).split(",") if value.strip()]
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -28,10 +35,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config("DEBUG", cast=bool)
+DEBUG = config("DEBUG", default=False, cast=bool)
 
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost").split(",")
-ALLOWED_HOSTS += [".lvh.me"]  # covers api.lvh.me, saniya.lvh.me, etc.
+# One deployment domain drives tenant resolution, browser origins and links.
+# FRONTEND_URL is the apex origin, including a port for local development.
+FRONTEND_URL = config("FRONTEND_URL").rstrip("/")
+_frontend = urlsplit(FRONTEND_URL)
+APP_DOMAIN = config("APP_DOMAIN", default=_frontend.hostname or "").lower().rstrip(".")
+API_HOSTNAME = config("API_HOSTNAME", default=f"api.{APP_DOMAIN}").lower()
+TENANT_RESERVED_SUBDOMAINS = set(env_list("TENANT_RESERVED_SUBDOMAINS", "api,www,admin,app"))
+if API_HOSTNAME.endswith(f".{APP_DOMAIN}"):
+    TENANT_RESERVED_SUBDOMAINS.add(API_HOSTNAME[:-(len(APP_DOMAIN) + 1)])
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", f".{APP_DOMAIN},{API_HOSTNAME},localhost,127.0.0.1")
 
 AUTH_USER_MODEL = "users.User"
 
@@ -155,7 +170,8 @@ CELERY_ENABLE_UTC = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = Path(config("STATIC_ROOT", default=str(BASE_DIR / "staticfiles")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -194,18 +210,13 @@ TURN_SHARED_SECRET = config("TURN_SHARED_SECRET", default="")
 TURN_CREDENTIAL_TTL = config("TURN_CREDENTIAL_TTL", default=3600, cast=int)
 
 
-# CORS
-CORS_ALLOWED_ORIGINS = [
-    "http://lvh.me:5173",
-    "https://lvh.me:5173",
-    "http://localhost:5173",
-    "https://localhost:5173",
-    "https://groven.in",
-]
-
+# Only the configured apex and a single tenant label receive credentials.
+_frontend_port = f":{_frontend.port}" if _frontend.port else ""
+_origin = f"{_frontend.scheme}://{APP_DOMAIN}{_frontend_port}"
+_tenant_label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", _origin)
 CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https?://.*\.lvh\.me:5173$",
-    r"^https://.*\.groven\.in$",
+    rf"^{re.escape(_frontend.scheme)}://{_tenant_label}\.{re.escape(APP_DOMAIN + _frontend_port)}$"
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -214,42 +225,64 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-tenant-slug",
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    "http://lvh.me:5173",
-    "https://lvh.me:5173",
-    "http://*.lvh.me:5173",
-    "https://*.lvh.me:5173",
-    "https://lvh.me:8443",
-    "https://*.lvh.me:8443",
-    "https://groven.in",
-    "https://*.groven.in",
-]
+CSRF_TRUSTED_ORIGINS = env_list(
+    "CSRF_TRUSTED_ORIGINS", f"{_origin},{_frontend.scheme}://*.{APP_DOMAIN}{_frontend_port}"
+)
+# Channels uses a leading dot, rather than a '*.' wildcard, for subdomains.
+WEBSOCKET_ALLOWED_ORIGINS = env_list(
+    "WEBSOCKET_ALLOWED_ORIGINS", f"{_origin},{_frontend.scheme}://.{APP_DOMAIN}{_frontend_port}"
+)
 
 
 # Celery
-CELERY_BROKER_URL = config("REDIS_URL", default="redis://localhost:6379/0")
-CELERY_RESULT_BACKEND = config("REDIS_URL", default="redis://localhost:6379/0")
+REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default=REDIS_URL)
+CELERY_RESULT_BACKEND = config("CELERY_RESULT_BACKEND", default=REDIS_URL)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 
 # Email
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = config("EMAIL_HOST", default="smtp.gmail.com")
+EMAIL_BACKEND = config("EMAIL_BACKEND", default="apps.common.email.backends.ResendEmailBackend")
+RESEND_API_KEY = config("RESEND_API_KEY", default="")
+RESEND_API_URL = config("RESEND_API_URL", default="https://api.resend.com/emails")
+RESEND_TIMEOUT_SECONDS = config("RESEND_TIMEOUT_SECONDS", default=10, cast=float)
+EMAIL_REPLY_TO = env_list("EMAIL_REPLY_TO")
+EMAIL_BRAND_NAME = config("EMAIL_BRAND_NAME", default="Groven")
+# SMTP remains available for an explicitly selected development backend.
+EMAIL_HOST = config("EMAIL_HOST", default="")
 EMAIL_PORT = config("EMAIL_PORT", cast=int, default=587)
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
-DEFAULT_FROM_EMAIL = config("EMAIL_HOST_USER", default="logonxavi77@gmail.com")
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default=EMAIL_HOST_USER)
+SERVER_EMAIL = config("SERVER_EMAIL", default=DEFAULT_FROM_EMAIL)
 
-FRONTEND_URL = config("FRONTEND_URL")
-COOKIE_DOMAIN = config("COOKIE_DOMAIN", default=".lvh.me")
+COOKIE_DOMAIN = config("COOKIE_DOMAIN", default="") or None
+AUTH_COOKIE_SECURE = config("AUTH_COOKIE_SECURE", default=True, cast=bool)
+AUTH_COOKIE_SAMESITE = config("AUTH_COOKIE_SAMESITE", default="Lax")
 
 
-# S3 Setup
-AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID")
-AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY")
-AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME")
-AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME", default="ap-south-1")
+# Supabase uses its S3 credentials and endpoint, never a browser service-role key.
+STORAGE_PROVIDER = config("STORAGE_PROVIDER", default="supabase")
+STORAGE_PRIVATE_BUCKET = config("STORAGE_PRIVATE_BUCKET", default="")
+STORAGE_PUBLIC_BUCKET = config("STORAGE_PUBLIC_BUCKET", default="")
+STORAGE_PUBLIC_BASE_URL = config("STORAGE_PUBLIC_BASE_URL", default="").rstrip("/")
+SUPABASE_S3_ENDPOINT_URL = config("SUPABASE_S3_ENDPOINT_URL", default="").rstrip("/")
+SUPABASE_S3_REGION = config("SUPABASE_S3_REGION", default="")
+SUPABASE_S3_ACCESS_KEY_ID = config("SUPABASE_S3_ACCESS_KEY_ID", default="")
+SUPABASE_S3_SECRET_ACCESS_KEY = config("SUPABASE_S3_SECRET_ACCESS_KEY", default="")
+LEGACY_STORAGE_PROVIDER = config("LEGACY_STORAGE_PROVIDER", default="")
+LEGACY_STORAGE_BUCKET = config("LEGACY_STORAGE_BUCKET", default="")
+STORAGE_MAX_FILE_SIZE_BYTES = config("STORAGE_MAX_FILE_SIZE_BYTES", default=50 * 1024 * 1024, cast=int)
+STORAGE_UPLOAD_TTL = config("STORAGE_UPLOAD_TTL", default=300, cast=int)
+STORAGE_DOWNLOAD_TTL = config("STORAGE_DOWNLOAD_TTL", default=300, cast=int)
+STORAGE_CONFIRM_TTL = config("STORAGE_CONFIRM_TTL", default=900, cast=int)
+# Keep explicit access to older S3 files until their verified migration completes.
+AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID", default="")
+AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY", default="")
+AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME", default="")
+AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME", default="")
+AWS_S3_ENDPOINT_URL = config("AWS_S3_ENDPOINT_URL", default="")
 AWS_S3_FILE_OVERWRITE = False
 AWS_DEFAULT_ACL = None  # bucket policy controls access, not object ACL
 AWS_S3_SIGNATURE_VERSION = "s3v4"
@@ -259,7 +292,8 @@ AWS_S3_ADDRESSING_STYLE = "virtual"
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": config("REDIS_URL", default="redis://localhost:6379/1"),
+        "LOCATION": config("CACHE_REDIS_URL", default=REDIS_URL),
+        "OPTIONS": {"socket_connect_timeout": 3, "socket_timeout": 3},
     }
 }
 
@@ -267,7 +301,7 @@ CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
         "CONFIG": {
-            "hosts": [config("REDIS_URL", default="redis://localhost:6379/0")],
+            "hosts": [config("CHANNEL_REDIS_URL", default=REDIS_URL)],
         },
     }
 }
@@ -364,15 +398,15 @@ LOGGING = {
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "unsafe-none"
 
 # AI (Config)
-GEMINI_API_KEY = config("GEMINI_API_KEY")
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-AI_MODEL_FAST = "gemini-2.5-flash-lite"  # categorisation cheap, high frequency
-AI_MODEL_QUALITY = "gemini-2.5-flash-lite"  # summaries, notes, replies
+GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
+GEMINI_BASE_URL = config("GEMINI_BASE_URL", default="https://generativelanguage.googleapis.com/v1beta/openai/")
+AI_MODEL_FAST = config("AI_MODEL_FAST", default="gemini-2.5-flash-lite")
+AI_MODEL_QUALITY = config("AI_MODEL_QUALITY", default="gemini-2.5-flash-lite")
 
 
 GROQ_API_KEY = config("GROQ_API_KEY", default="")
-GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-AI_FALLBACK_MODEL = "openai/gpt-oss-120b"
+GROQ_BASE_URL = config("GROQ_BASE_URL", default="https://api.groq.com/openai/v1")
+AI_FALLBACK_MODEL = config("AI_FALLBACK_MODEL", default="openai/gpt-oss-120b")
 
 
 # Stripe
@@ -382,13 +416,8 @@ STRIPE_PRICE_ID_PRO = config("STRIPE_PRICE_ID_PRO", default="")
 
 # Configuration
 
-EMAIL_FALLBACK_DELAY_MINUTES = (
-    5  # Email Fallback Message Delay Time (notification-tasks)
-)
-
-LOGO_URL_BRANDING = (
-    "https://grove-upload.s3.ap-south-2.amazonaws.com/branding/grove-logo-green.png"
-)
+EMAIL_FALLBACK_DELAY_MINUTES = config("EMAIL_FALLBACK_DELAY_MINUTES", default=5, cast=int)
+LOGO_URL_BRANDING = config("LOGO_URL_BRANDING", default="")
 
 CACHE_TTL = 120  # Dashboard stats cash timeout (Dashboard - views)
 
@@ -397,8 +426,8 @@ PAGE_SIZE = 500  # Activity Page size
 
 CLIENT_INSIGHT_TTL = 60 * 60 * 36
 
-GROVE_ADMIN_EMAIL = config("GROVE_ADMIN_EMAIL")
-GROVE_ADMIN_PASSWORD = config("GROVE_ADMIN_PASSWORD")
+GROVE_ADMIN_EMAIL = config("GROVE_ADMIN_EMAIL", default="")
+GROVE_ADMIN_PASSWORD = config("GROVE_ADMIN_PASSWORD", default="")
 
 # Web Push VAPID keys (one stable pair for the deployment).
 WEB_PUSH_PUBLIC_KEY = config("WEB_PUSH_PUBLIC_KEY", default="")

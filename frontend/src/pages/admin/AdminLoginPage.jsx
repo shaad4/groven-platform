@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { useState } from 'react'
 import AppearanceMenu from '../../components/marketing/AppearanceMenu'
 import { useNavigate } from 'react-router-dom'
@@ -96,7 +97,7 @@ export default function AdminLoginPage() {
                   setEmail(e.target.value)
                   if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }))
                 }}
-                placeholder="admin@groven.in"
+                placeholder={`admin@${APP_DOMAIN}`}
                 autoComplete="email"
                 autoFocus
                 className={`h-11 w-full rounded-lg border bg-layout-page px-3.5 text-[13px] text-text-main outline-none transition-all placeholder:text-text-dim ${

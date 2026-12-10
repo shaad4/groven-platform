@@ -1,4 +1,5 @@
 import api from './client'
+import { uploadObject } from '../utils/objectUpload'
 
 const requestsApi = {
   //  Shared 
@@ -26,33 +27,33 @@ const requestsApi = {
   reviewDelivery: (requestId, deliveryId, action, message = '') => 
     api.post(`/requests/${requestId}/deliveries/${deliveryId}/review/`, { action, message }),
 
-  // S3 upload flow
-  presignUpload: (data) => api.post('/requests/files/upload/presign/', data),
+  // Authorized direct-to-storage upload flow
+  presignUpload: (data) => api.post('/requests/files/upload/presign/', { ...data, upload_protocol: 'method' }),
   confirmUpload: (data) => api.post('/requests/files/upload/confirm/', data),
 
-  // Upload a file end-to-end (presign → S3 → confirm) — returns File record
+  // Upload a file end-to-end (grant → object storage → confirm).
   uploadFile: async (requestId, file) => {
-    // Step 1 — get presigned URL
+    const fileType = file.type || 'application/octet-stream'
+    // Step 1 — get a grant bound to this request and file metadata.
     const presignRes = await api.post('/requests/files/upload/presign/', {
       request_id: requestId,
       file_name: file.name,
-      file_type: file.type,
+      file_type: fileType,
+      file_size_bytes: file.size,
+      upload_protocol: 'method',
     })
-    const { upload_url, fields, s3_key } = presignRes.data.data
+    const grant = presignRes.data.data
 
-    // Step 2 — upload directly to S3
-    const formData = new FormData()
-    Object.entries(fields).forEach(([k, v]) => formData.append(k, v))
-    formData.append('file', file)
-    await fetch(upload_url, { method: 'POST', body: formData })
+    // Step 2 — honor the provider's upload method; do not confirm a failed upload.
+    await uploadObject(grant, file)
 
     // Step 3 — confirm with backend
     const confirmRes = await api.post('/requests/files/upload/confirm/', {
       request_id: requestId,
       file_name: file.name,
-      s3_key,
+      s3_key: grant.s3_key,
       file_size_bytes: file.size,
-      file_type: file.type,
+      file_type: fileType,
     })
     return confirmRes.data.data
   },

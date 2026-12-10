@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.common.permissions import TrustedFrontendOrigin
 from apps.notifications.tasks import (send_password_reset_email,
                                       send_verification_email)
 from apps.tenants.models import Tenant, TenantMembership
@@ -65,7 +66,7 @@ def _build_tenant_payload(tenant):
 class RefreshTokenView(APIView):
     # A stale access header must not prevent validating the refresh cookie.
     authentication_classes = []
-    permission_classes = [AllowAny]
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         tenant = getattr(request, "tenant", None)
@@ -139,7 +140,8 @@ class ProviderSignupView(APIView):
 
 
 class VerifyEmailAPIView(APIView):
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         raw = request.data.get("token")
@@ -252,7 +254,8 @@ class CheckSlugAPIView(APIView):
 
 
 class LoginView(APIView):
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -481,7 +484,8 @@ class MeView(APIView):
 
 
 class LogoutView(APIView):
-    permission_classes = [AllowAny]
+    authentication_classes = []
+    permission_classes = [TrustedFrontendOrigin]
 
     def post(self, request):
 
@@ -518,6 +522,7 @@ class LogoutView(APIView):
                     key,
                     domain=settings.COOKIE_DOMAIN,
                     path="/",
+                    samesite=settings.AUTH_COOKIE_SAMESITE,
                 )
 
         return response

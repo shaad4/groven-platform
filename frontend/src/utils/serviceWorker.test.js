@@ -25,3 +25,17 @@ test('notification clicks open the request and reject external destinations', as
   await click('/my-requests/123'); expect(openWindow).toHaveBeenCalledWith('https://studio.example.com/my-requests/123')
   await click('https://evil.example/'); expect(openWindow).toHaveBeenCalledTimes(1)
 })
+
+test.each([
+  'https://storage.example.com/private/image.png?signature=temporary',
+  'https://api.example.com/api/requests/',
+  'https://studio.example.com/api',
+  'https://studio.example.com/api/requests/',
+  'https://studio.example.com/manifest.json?force_groven=true',
+  'https://studio.example.com/favicon.svg',
+])('does not intercept provider URLs or unversioned resources: %s', url => {
+  const { events } = worker()
+  const respondWith = jest.fn()
+  events.fetch({ request: { url, method: 'GET', mode: 'cors' }, respondWith })
+  expect(respondWith).not.toHaveBeenCalled()
+})

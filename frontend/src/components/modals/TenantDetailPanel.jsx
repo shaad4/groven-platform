@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { useState } from 'react'
 import { Mail, Calendar, ArrowUpCircle, ArrowDownCircle, Ban, Save } from 'lucide-react'
 import AdminSlidePanel, { PanelHeader, PanelBody } from '../ui/AdminSlidePanel'
@@ -57,7 +58,7 @@ export default function TenantDetailPanel({ open, onClose, tenant, onChanged }) 
         <PanelHeader
           eyebrow="Tenant"
           title={tenant.name}
-          subtitle={`${tenant.slug}.groven.in`}
+          subtitle={`${tenant.slug}.${APP_DOMAIN}`}
           onClose={onClose}
         />
         <PanelBody>

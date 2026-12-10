@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { Search, MoreHorizontal, RotateCcw } from 'lucide-react'
 import AdminLayout from '../../components/layout/AdminLayout'
@@ -243,7 +244,7 @@ export default function AdminUsersPage() {
                       </div>
                     </td>
                     <td className="px-4 sm:px-5 py-3.5"><RoleBadge role={u.role} /></td>
-                    <td className="px-5 py-3.5 text-[13px] text-primary-ink hidden md:table-cell">{u.tenant_slug}.groven.in</td>
+                    <td className="px-5 py-3.5 text-[13px] text-primary-ink hidden md:table-cell">{u.tenant_slug}.{APP_DOMAIN}</td>
                     <td className="px-5 py-3.5 text-[13px] text-text-sub hidden lg:table-cell">{joinedLabel(u.joined_at)}</td>
                     <td className="px-5 py-3.5 text-[13px] text-text-sub hidden lg:table-cell">{relativeTimeLabel(u.last_login) || 'Never'}</td>
                     <td className="px-4 sm:px-5 py-3.5">

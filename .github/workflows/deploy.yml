@@ -1,23 +1,227 @@
-name: Deploy to Production
+name: Release selected revision
+
+# Merging a PR never deploys production. Choose a reviewed revision explicitly.
 on:
-  push:
-    branches:
-      - develop
+  workflow_dispatch:
+    inputs:
+      release_ref:
+        description: Reviewed branch, tag, or full commit SHA to release
+        required: true
+        type: string
+      environment:
+        description: Configured GitHub deployment environment
+        required: true
+        type: choice
+        options: [staging, production]
+        default: staging
+      deploy_backend:
+        description: Deploy the image to the configured existing Instabox
+        type: boolean
+        default: false
+      deploy_frontend:
+        description: Deploy frontend assets and reviewed Cloudflare routes
+        type: boolean
+        default: false
+      edge_mode:
+        description: Start with a tenant canary before wildcard cutover
+        type: choice
+        options: [canary, wildcard]
+        default: canary
+      previous_frontend_run_id:
+        description: Prior successful release run with frontend-raw artifact; blank captures prepared origin assets
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  resolve:
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.metadata.outputs.revision }}
+      image: ${{ steps.metadata.outputs.image }}
+      epoch: ${{ steps.metadata.outputs.epoch }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-      - name: Deploy to EC2
-        uses: appleboy/ssh-action@master
+      - uses: actions/checkout@v4
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            cd ~/grove-platform
-            git fetch origin develop
-            git reset --hard origin/develop
-            docker compose up -d --build
-            docker compose ps
+          ref: ${{ inputs.release_ref }}
+      - name: Resolve the selected ref once
+        id: metadata
+        run: |
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/backend" >> "$GITHUB_OUTPUT"
+          echo "epoch=$(git show -s --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: resolve
+    uses: ./.github/workflows/checks.yml
+    with:
+      revision: ${{ needs.resolve.outputs.revision }}
+
+  build:
+    needs: [resolve, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      revision: ${{ needs.resolve.outputs.revision }}
+      image: ${{ needs.resolve.outputs.image }}@${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.revision }}
+      - name: Require a pinned Python base image
+        env:
+          PYTHON_BASE_IMAGE: ${{ vars.PYTHON_BASE_IMAGE }}
+        run: python -c 'import os,sys; sys.path.insert(0,"deploy/production"); from common import image_reference; image_reference(os.environ["PYTHON_BASE_IMAGE"], require_registry=True)'
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: backend
+          platforms: linux/amd64
+          push: true
+          tags: ${{ needs.resolve.outputs.image }}:${{ needs.resolve.outputs.revision }}
+          build-args: |
+            PYTHON_IMAGE=${{ vars.PYTHON_BASE_IMAGE }}
+            VCS_REF=${{ needs.resolve.outputs.revision }}
+            SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
+            SOURCE_DATE_EPOCH=${{ needs.resolve.outputs.epoch }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  backend:
+    if: inputs.deploy_backend
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.revision }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: deploy/tools
+      - name: Deploy through the pinned Instabox CLI
+        env:
+          INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          INSTABOX_MACHINE: ${{ vars.INSTABOX_MACHINE }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT }}
+          DEPLOY_CONFIG_FILE: ${{ vars.DEPLOY_CONFIG_FILE }}
+          RELEASE_REVISION: ${{ needs.build.outputs.revision }}
+          RELEASE_IMAGE: ${{ needs.build.outputs.image }}
+        run: python deploy/production/transport.py --revision "$RELEASE_REVISION" --image "$RELEASE_IMAGE"
+
+  frontend:
+    if: >-
+      always() && needs.build.result == 'success' && inputs.deploy_frontend &&
+      (!inputs.deploy_backend || needs.backend.result == 'success')
+    needs: [build, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+      API_HOSTNAME: ${{ vars.API_HOSTNAME }}
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME }}
+      CLOUDFLARE_COMPATIBILITY_DATE: ${{ vars.CLOUDFLARE_COMPATIBILITY_DATE }}
+      EDGE_MODE: ${{ inputs.edge_mode }}
+      CANARY_HOSTNAME: ${{ vars.CANARY_HOSTNAME }}
+      LEGACY_ORIGIN_PREFIXES: ${{ vars.LEGACY_ORIGIN_PREFIXES }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.revision }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: deploy/tools
+      - name: Validate public deployment configuration
+        run: |
+          python deploy/production/edge.py plan
+          python deploy/production/edge.py render --template frontend/wrangler.jsonc --output .deploy/wrangler.json
+      - name: Build the production frontend
+        working-directory: frontend
+        env:
+          VITE_RESERVED_SUBDOMAINS: ${{ vars.TENANT_RESERVED_SUBDOMAINS }}
+          VITE_WS_BASE_URL: ${{ vars.VITE_WS_BASE_URL }}
+        run: |
+          npm ci
+          VITE_APP_DOMAIN="$APP_DOMAIN" VITE_API_BASE_URL="https://$API_HOSTNAME/api" VITE_APP_ORIGIN="$FRONTEND_URL" npm run build
+      - name: Preserve the raw build before merging compatibility assets
+        run: python -c 'import shutil; shutil.copytree("frontend/dist", ".deploy/frontend-raw")'
+      - name: Download the previous deployed frontend
+        if: inputs.previous_frontend_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-raw
+          path: .deploy/previous
+          run-id: ${{ inputs.previous_frontend_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Capture prepared origin assets for the first edge release
+        if: inputs.previous_frontend_run_id == ''
+        env:
+          INSTABOX_API_KEY: ${{ secrets.INSTABOX_API_KEY }}
+          INSTABOX_MACHINE: ${{ vars.INSTABOX_MACHINE }}
+          LEGACY_FRONTEND_DIR: ${{ vars.LEGACY_FRONTEND_DIR }}
+        run: python deploy/production/fetch_origin_assets.py .deploy/previous
+      - name: Retain both generations and prepare rollback
+        id: assets
+        run: python deploy/production/assets.py .deploy/previous frontend/dist --rollback-output .deploy/frontend-rollback
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-rollback
+          path: .deploy/frontend-rollback
+          retention-days: 90
+      - name: Check backend readiness before moving traffic
+        run: python -c 'import json,os,urllib.request; response=urllib.request.urlopen("https://"+os.environ["API_HOSTNAME"]+"/api/health/",timeout=30); assert json.load(response).get("status")=="ok"'
+      - name: Establish and verify origin bypasses first
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python deploy/production/edge.py apply-bypasses
+      - name: Publish static assets and frontend routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: deploy/tools/node_modules/.bin/wrangler deploy --config .deploy/wrangler.json
+      - name: Verify route ownership after Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python deploy/production/edge.py verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-current
+          path: frontend/dist
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-raw
+          path: .deploy/frontend-raw
+          retention-days: 90

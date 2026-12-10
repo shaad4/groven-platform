@@ -1,0 +1,9 @@
+{
+  "name": "groven-deployment-tools",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "instabox": "0.8.600",
+    "wrangler": "4.172.1"
+  }
+}

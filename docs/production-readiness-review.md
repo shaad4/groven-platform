@@ -1,5 +1,7 @@
 # Groven production-readiness review
 
+> Historical review: deployment, email, storage confirmation and upload compatibility have since changed. See [the current deployment runbook](deployment.md) for release behavior and remaining operational validation. Findings below describe the earlier review unless explicitly updated.
+
 Branch: `optimize/production-readiness`. Base: current `origin/develop`,
 `2d7b9b67cf5374108edab64ae544452a0dd06cea`. No merge or deployment performed.
 

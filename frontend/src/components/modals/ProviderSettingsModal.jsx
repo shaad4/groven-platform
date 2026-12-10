@@ -1,3 +1,4 @@
+import { APP_DOMAIN } from '../../utils/domain'
 import { Skeleton, PageSkeleton, InlinePending } from '../ui/Skeleton'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { useState, useEffect, useRef, useId } from 'react'
@@ -340,7 +341,7 @@ function PortalBrandingSection({ ws, setWs }) {
 
         <FormRow label="Portal URL">
           <div className="flex items-stretch h-9 rounded-lg border border-border bg-layout-card overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10 transition-all">
-            <span className="px-2.5 text-[11px] text-text-dim bg-layout-page border-r border-border flex items-center select-none font-mono whitespace-nowrap">groven.in/</span>
+            <span className="px-2.5 text-[11px] text-text-dim bg-layout-page border-r border-border flex items-center select-none font-mono whitespace-nowrap">{APP_DOMAIN}/</span>
             <input
               type="text"
               aria-label="Workspace URL slug" value={ws.slug}

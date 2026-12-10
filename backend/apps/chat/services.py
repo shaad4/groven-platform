@@ -82,7 +82,7 @@ def _broadcast_message(message):
                     "file_name": a.file.file_name,
                     "file_type": a.file.file_type,
                     "file_size_bytes": a.file.file_size_bytes,
-                    "download_url": FileService.generate_download_url(a.file.s3_key),
+                    "download_url": FileService.generate_download_url(a.file),
                 }
             )
 

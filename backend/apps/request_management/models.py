@@ -206,6 +206,9 @@ class File(models.Model):
     file_name = models.CharField(max_length=500)
     file_url = models.TextField()
     s3_key = models.TextField()
+    # Empty values identify pre-migration records; do not guess their provider.
+    storage_provider = models.CharField(max_length=20, blank=True, default="")
+    storage_bucket = models.CharField(max_length=255, blank=True, default="")
     file_size_bytes = models.BigIntegerField()
     file_type = models.CharField(max_length=100)  # MIME type
     file_extension = models.CharField(max_length=20)
