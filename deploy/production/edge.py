@@ -48,7 +48,8 @@ def route_plan(values):
             bypasses.add(host + prefix.rstrip("/"))
     return {"domain": domain, "worker": worker, "mode": mode,
             "routes": [host + "/*" for host in positive_hosts],
-            "bypasses": sorted(bypasses), "legacy_prefixes": prefixes}
+            "bypasses": sorted(bypasses), "legacy_prefixes": prefixes,
+            "fresh": values.get("FRESH_FRONTEND_DEPLOYMENT", "false").lower() == "true"}
 
 
 def include_existing_canaries(plan, routes):
@@ -96,6 +97,8 @@ class Cloudflare:
 
 def apply_bypasses(client, plan):
     existing = client.routes()
+    if plan.get("fresh") and any(r.get("script") == plan["worker"] for r in existing):
+        raise RuntimeError("Fresh deployment cannot replace an existing routed frontend; supply previous assets")
     plan = include_existing_canaries(plan, existing)
     by_pattern = {r["pattern"]: r for r in existing}
     if plan["mode"] == "canary":
