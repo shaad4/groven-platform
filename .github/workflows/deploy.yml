@@ -219,7 +219,13 @@ jobs:
           path: .deploy/frontend-rollback
           retention-days: 90
       - name: Check backend readiness before moving traffic
-        run: python -c 'import json,os,urllib.request; response=urllib.request.urlopen("https://"+os.environ["API_HOSTNAME"]+"/api/health/",timeout=30); assert json.load(response).get("status")=="ok"'
+        shell: bash
+        run: |
+          curl --fail --silent --show-error \
+            --max-time 30 \
+            --user-agent "Groven-Deployment-Healthcheck/1.0" \
+            "https://${API_HOSTNAME}/api/health/" |
+            python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("status") == "ok" else 1)'
       - name: Establish and verify origin bypasses first
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
