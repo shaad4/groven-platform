@@ -12,11 +12,11 @@ Manage client onboarding, requests, and delivery reviews in one workspace.
 
 ## Product demo
 
-This narrated screen recording follows a fictional design request from the client portal through provider delivery and client approval. No customer data is shown. The short inline preview is silent.
+Watch fictional agency Northlight Studio brand its client portal, receive a design brief, clarify it in live chat, and send work for approval. The short inline preview is silent; the full recording includes English narration and captions.
 
-[![Animated preview: submit, deliver, and approve a request](docs/demo/groven-preview.gif)](docs/demo/groven-walkthrough.mp4)
+[![Animated preview: branded portal, live discussion, and delivery approval](docs/demo/groven-preview.gif)](docs/demo/groven-walkthrough.mp4)
 
-[Open the full narrated walkthrough (MP4)](docs/demo/groven-walkthrough.mp4) · [Read the demo steps](docs/demo/README.md)
+[Open the full narrated walkthrough (MP4)](docs/demo/groven-walkthrough.mp4) · [Read the demo steps and see the sample logo](docs/demo/README.md)
 
 | Provider workspace | Client portal |
 | --- | --- |
