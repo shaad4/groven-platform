@@ -12,6 +12,6 @@ Maya Chen runs **Northlight Studio**, a fictional design agency. Jamie Rivera is
 4. Jamie asks for a square social banner. Maya replies in the request discussion, and Jamie sees the reply without refreshing.
 5. Maya sends a proof link. Jamie reviews the delivery and approves it. Groven closes the request and retains the conversation and delivery history.
 
-[Open the narrated MP4](groven-walkthrough.mp4) · [Download captions (SRT)](groven-captions.srt) · [Open the demo logo (SVG)](northlight-studio-logo.svg) · [Return to the project README](../../README.md)
+[Watch the narrated walkthrough on Google Drive](https://drive.google.com/file/d/1-y3X_48Pj-Hx1EjaKJSvWbTa3oQzNkuA/view?usp=drivesdk) · [Download MP4](groven-walkthrough.mp4) · [Download captions (SRT)](groven-captions.srt) · [Open the demo logo (SVG)](northlight-studio-logo.svg) · [Return to the project README](../../README.md)
 
 No production accounts, customer records, or paid services were used.
