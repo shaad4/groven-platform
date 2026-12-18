@@ -14,9 +14,9 @@ Manage client onboarding, requests, and delivery reviews in one workspace.
 
 Watch fictional agency Northlight Studio brand its client portal, receive a design brief, clarify it in live chat, and send work for approval. The short inline preview is silent; the full recording includes English narration and captions.
 
-[![Animated preview: branded portal, live discussion, and delivery approval](docs/demo/groven-preview.gif)](docs/demo/groven-walkthrough.mp4)
+[![Animated preview: branded portal, live discussion, and delivery approval](docs/demo/groven-preview.gif)](https://drive.google.com/file/d/1-y3X_48Pj-Hx1EjaKJSvWbTa3oQzNkuA/view?usp=drivesdk)
 
-[Open the full narrated walkthrough (MP4)](docs/demo/groven-walkthrough.mp4) · [Read the demo steps and see the sample logo](docs/demo/README.md)
+[Watch the narrated walkthrough on Google Drive](https://drive.google.com/file/d/1-y3X_48Pj-Hx1EjaKJSvWbTa3oQzNkuA/view?usp=drivesdk) · [Download MP4](docs/demo/groven-walkthrough.mp4) · [Read the demo steps and see the sample logo](docs/demo/README.md)
 
 | Provider workspace | Client portal |
 | --- | --- |
