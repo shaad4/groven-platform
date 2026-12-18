@@ -1,0 +1,87 @@
+1
+00:00:00,210 --> 00:00:02,290
+Here’s Groven from both sides:
+
+2
+00:00:02,290 --> 00:00:06,227
+a studio brands its portal, then works with its client
+
+3
+00:00:06,227 --> 00:00:08,805
+from the first brief to approval.
+
+4
+00:00:09,168 --> 00:00:11,777
+Maya adds Northlight Studio’s logo
+
+5
+00:00:11,777 --> 00:00:15,850
+and chooses a violet accent for the client portal.
+
+6
+00:00:16,210 --> 00:00:19,104
+Jamie opens the studio’s own portal
+
+7
+00:00:19,104 --> 00:00:22,168
+and sees Northlight’s logo and colors,
+
+8
+00:00:22,168 --> 00:00:24,666
+from sign-in to new requests.
+
+9
+00:00:25,043 --> 00:00:28,694
+Jamie from Juniper Coffee opens the client portal
+
+10
+00:00:28,694 --> 00:00:32,395
+and submits a brief for two summer menu banners.
+
+11
+00:00:32,793 --> 00:00:35,704
+The request appears in the studio’s queue.
+
+12
+00:00:35,704 --> 00:00:39,470
+Maya reviews the brief and moves it into progress.
+
+13
+00:00:39,835 --> 00:00:44,764
+Jamie asks for a square social banner in the request’s discussion.
+
+14
+00:00:44,764 --> 00:00:47,891
+Maya sees the message in her workspace.
+
+15
+00:00:48,252 --> 00:00:52,560
+Jamie and Maya clarify the brief right on the request.
+
+16
+00:00:52,560 --> 00:00:56,987
+The reply appears in Jamie’s portal without a refresh.
+
+17
+00:00:57,377 --> 00:01:00,995
+When the banners are ready, Maya sends a preview link
+
+18
+00:01:00,995 --> 00:01:03,353
+and a note right on the request.
+
+19
+00:01:03,752 --> 00:01:06,825
+Jamie reviews the delivery and approves it.
+
+20
+00:01:06,825 --> 00:01:11,635
+If anything needs changing, Jamie can send it back with feedback.
+
+21
+00:01:12,002 --> 00:01:14,697
+The request is complete, with the brief,
+
+22
+00:01:14,697 --> 00:01:17,024
+delivery, and decision together.

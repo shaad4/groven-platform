@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Northlight Studio north star and mountain logo</title>
+  <defs><linearGradient id="night" x2="1" y2="1"><stop stop-color="#271350"/><stop offset="1" stop-color="#6940C6"/></linearGradient></defs>
+  <rect x="4" y="4" width="248" height="248" rx="51" fill="url(#night)"/>
+  <path d="M128 37c4 25 13 35 39 39-26 4-35 13-39 39-4-26-13-35-39-39 26-4 35-14 39-39Z" fill="#D5FAEA"/>
+  <circle cx="174" cy="55" r="3" fill="#E9DFFF"/><circle cx="80" cy="101" r="3" fill="#E9DFFF"/>
+  <path d="m48 185 51-56 23 25 30-42 57 73" fill="none" stroke="#FAF5FF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M49 208h159" stroke="#BAA8F0" stroke-width="5" stroke-linecap="round"/>
+</svg>
