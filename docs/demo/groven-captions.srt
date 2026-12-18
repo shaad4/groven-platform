@@ -1,0 +1,47 @@
+1
+00:00:00,210 --> 00:00:04,340
+Groven gives service teams one place to manage client work,
+
+2
+00:00:04,340 --> 00:00:06,819
+from the first brief to approval.
+
+3
+00:00:07,293 --> 00:00:10,944
+Jamie from Juniper Coffee opens the client portal
+
+4
+00:00:10,944 --> 00:00:14,645
+and submits a brief for two summer menu banners.
+
+5
+00:00:15,127 --> 00:00:18,038
+The request appears in the studio’s queue.
+
+6
+00:00:18,038 --> 00:00:21,804
+Maya reviews the brief and moves it into progress.
+
+7
+00:00:22,293 --> 00:00:25,912
+When the banners are ready, Maya sends a preview link
+
+8
+00:00:25,912 --> 00:00:28,269
+and a note right on the request.
+
+9
+00:00:28,752 --> 00:00:31,825
+Jamie reviews the delivery and approves it.
+
+10
+00:00:31,825 --> 00:00:36,635
+If anything needs changing, Jamie can send it back with feedback.
+
+11
+00:00:37,127 --> 00:00:39,822
+The request is complete, with the brief,
+
+12
+00:00:39,822 --> 00:00:42,149
+delivery, and decision together.
