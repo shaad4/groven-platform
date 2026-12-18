@@ -178,3 +178,12 @@ Deployment setup:
 4. Open the installed app, enable device notifications, then verify an update and a call with the app backgrounded on a real Android and iPhone. Ringing invitations expire after 60 seconds; ending a call removes the pending signaling. SDP and ICE are never included in notification payloads.
 
 Call connectivity still requires the TURN configuration described above for restrictive networks. Camera retry keeps microphone audio connected and uses default device camera settings. Test hardware capture on the affected device; a granted browser permission cannot guarantee that an OS or another application has released the camera.
+
+## License
+
+This project is licensed under the GNU Affero General
+Public License v3.0 (AGPL-3.0).
+
+See the [LICENSE](LICENSE) file for details.
+
+Copyright © 2026 Mohammed Shaad N
