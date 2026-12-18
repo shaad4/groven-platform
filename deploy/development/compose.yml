@@ -1,0 +1,5 @@
+# Overlay for the root Compose file. Only selected services are started.
+services:
+  daphne:
+    ports:
+      - '127.0.0.1:8001:8001'
